@@ -1,0 +1,6 @@
+*.zba
+*.zip
+_tmp/
+.svn/
+*.log
+Thumbs.db
