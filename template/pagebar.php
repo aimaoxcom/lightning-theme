@@ -18,6 +18,7 @@
   {/if}
   {php}
   $np_pageall = isset($pagebar->PageAll) ? (int) $pagebar->PageAll : 0;
+  $np_last_url = '';
   if ($np_pageall > 1) {
       $np_rule_key = '{%page%}';
       $np_rule_back = isset($pagebar->UrlRule->Rules[$np_rule_key]) ? $pagebar->UrlRule->Rules[$np_rule_key] : '';
@@ -26,12 +27,13 @@
       if ($np_rule_back !== '') {
           $pagebar->UrlRule->Rules[$np_rule_key] = $np_rule_back;
       }
-      if ((int) $pagebar->PageNow < $np_pageall) {
-          echo '<a class="np-pg-btn np-pg-last" href="' . htmlspecialchars($np_last_url, ENT_QUOTES, 'UTF-8') . '">末页</a>';
-      } else {
-          echo '<span class="np-pg-btn np-pg-last is-off">末页</span>';
-      }
+      $np_last_url = htmlspecialchars($np_last_url, ENT_QUOTES, 'UTF-8');
   }
   {/php}
+  {if $np_pageall > 1 && (int) $pagebar->PageNow < $np_pageall}
+  <a class="np-pg-btn np-pg-last" href="{$np_last_url}">末页</a>
+  {elseif $np_pageall > 1}
+  <span class="np-pg-btn np-pg-last is-off">末页</span>
+  {/if}
 </nav>
 {/if}
