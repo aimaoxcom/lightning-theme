@@ -35,6 +35,7 @@ export default [
             '**/vendor/**',
             '**/.history/**',
             '**/dist/**',
+            'eslint.config.mjs',
         ],
     },
     {
