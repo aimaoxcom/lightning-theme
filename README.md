@@ -177,14 +177,31 @@ git push origin v2.1.2
 | --- | --- |
 | `img/custom/` | 站长自行替换的图片目录，更新时保留，不覆盖 |
 | `.github/`、`.gitignore`、`.editorconfig` | 仓库开发用文件，不属于应用内容 |
+| `eslint.config.mjs`、`.php-cs-fixer.dist.php` | 本地规范配置文件，仅供 CI 与本地检查使用 |
 | `screenshot.png` | **不能排除**，应用中心列表展示要用 |
+
+### 规范检查的口径
+
+`zbp-app-lint` 支持在仓库根放自己的配置文件，存在时优先于内置规则。本仓库放了两份，都在官方规则基础上做最小调整：
+
+| 文件 | 相对官方内置规则的变化 | 原因 |
+| --- | --- | --- |
+| `eslint.config.mjs` | `quotes` 由 `double` 改为 `single` | 前台 JS 用单引号包裹 HTML 片段，改双引号会让大量字符串内的 HTML 属性被迫转义，反而更难读 |
+| `.php-cs-fixer.dist.php` | 由 `@PSR12` + `@PhpCsFixer` 全量改为 `@PSR12` 基线，并关闭 `braces` | `@PhpCsFixer` 的 `yoda_style`、`array_syntax`、`explicit_indirect_variable` 等会改写数千行 PHP；`braces` 会把页内单行控制结构拆行并与周边 HTML 缩进错位 |
+
+其余规则（`no-undef`、`no-empty`、`no-unused-vars`、`semi`、`indent`、PSR-12 基础格式等）与官方保持一致，检查强度不降。
 
 ### 本地自查
 
-不依赖 Actions 也能查一遍语法：
+不依赖 Actions 也能查一遍：
 
 ```bash
+# PHP 语法
 find . -name '*.php' -not -path './.git/*' -exec php -l {} \;
+
+# 规范检查（需本机有 php 与 node）
+php php-cs-fixer.phar fix --dry-run --diff --config .php-cs-fixer.dist.php .
+npx eslint --config eslint.config.mjs script/main.js
 ```
 
 

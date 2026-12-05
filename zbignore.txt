@@ -12,3 +12,5 @@ img/custom/
 .github/
 .gitignore
 .editorconfig
+eslint.config.mjs
+.php-cs-fixer.dist.php

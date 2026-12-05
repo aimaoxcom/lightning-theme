@@ -174,7 +174,7 @@
       box.classList.add('is-open');
       document.body.style.overflow = 'hidden';
       locked = true;
-        /* 预加载相邻图 */
+      /* 预加载相邻图 */
       [1, -1].forEach(function (d) {
         let nx = list[(idx + d + list.length) % list.length];
         if (nx && nx !== list[idx]) { let pre = new Image(); pre.src = orig(nx); }
@@ -266,7 +266,7 @@
     btn.addEventListener('click', function () {
       let dark = !document.documentElement.classList.contains('np-dark');
       document.documentElement.classList.toggle('np-dark', dark);
-      try { localStorage.setItem('np-theme', dark ? 'dark' : 'light'); } catch (e) {}
+      try { localStorage.setItem('np-theme', dark ? 'dark' : 'light'); } catch (e) { /* 隐私模式下忽略 */ }
     });
   }
 
@@ -314,7 +314,7 @@
       /* 当前所在子栏目高亮 */
       let here = location.pathname.replace(/\/+$/, '');
       Array.prototype.forEach.call(ul.querySelectorAll('a'), function (a) {
-        let p = '';
+        let p;
         try { p = new URL(a.getAttribute('href'), location.href).pathname.replace(/\/+$/, ''); } catch (err) { p = ''; }
         if (p && p === here) a.classList.add('is-current');
       });
@@ -377,13 +377,13 @@
     let btns = document.querySelectorAll('.np-view-btn');
     if (!btns.length) return;
     let saved = '';
-    try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+    try { saved = localStorage.getItem(KEY) || ''; } catch (e) { /* 隐私模式下忽略 */ }
     applyView(saved === 'list' ? 'list' : 'grid');
     for (let i = 0; i < btns.length; i++) {
       btns[i].addEventListener('click', function () {
         let m = this.getAttribute('data-view') === 'list' ? 'list' : 'grid';
         applyView(m);
-        try { localStorage.setItem(KEY, m); } catch (e) {}
+        try { localStorage.setItem(KEY, m); } catch (e) { /* 隐私模式下忽略 */ }
       });
     }
   }
