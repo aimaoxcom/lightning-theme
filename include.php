@@ -574,12 +574,31 @@ function lightning_cover_articles($count = 5, $where = null, $skip = 0)
     return $list;
 }
 
-/** 首页头图（优先用后台配置的图片，其次自动取最新带封面文章） */
+/** nowdoc 模板填充：把 {key} 换成对应值，替代点号拼接 */
+function lightning_mold($tpl, $data)
+{
+    $map = array();
+    foreach ($data as $k => $v) {
+        $map['{' . $k . '}'] = (string) $v;
+    }
+    return strtr($tpl, $map);
+}
+
+/** 首页顶部大图轮播：后台填图优先，否则取带封面的文章 */
 function lightning_slider_html()
 {
     if (!lightning_on('show_slider')) {
         return '';
     }
+    $mold_custom = <<<'HTML'
+<a class="np-slide{act}"{href} style="background-image:url({img})"><span class="np-slide-shade"></span><span class="np-slide-body"><span class="np-slide-title">{title}</span></span></a>
+HTML;
+    $mold_auto = <<<'HTML'
+<a class="np-slide{act}" href="{url}" style="background-image:url({img})"><span class="np-slide-shade"></span><span class="np-slide-body">{tag}<span class="np-slide-title">{title}</span><span class="np-slide-meta">{meta}</span></span></a>
+HTML;
+    $mold_box = <<<'HTML'
+<div class="np-slider" data-slider data-interval="{interval}">{items}</div>
+HTML;
     $custom = trim((string) lightning_get('slider_images'));
     if ($custom !== '') {
         $items = '';
@@ -601,16 +620,18 @@ function lightning_slider_html()
             $title = isset($parts[1]) ? $parts[1] : '';
             $link = isset($parts[2]) ? trim($parts[2]) : '';
             $i++;
-            $items .= '<a class="np-slide' . ($i === 1 ? ' is-active' : '') . '"'
-                . ($link !== '' ? ' href="' . lightning_esc($link) . '"' : '')
-                . ' style="background-image:url(' . lightning_esc($img) . ')">'
-                . '<span class="np-slide-shade"></span>'
-                . '<span class="np-slide-body">'
-                . '<span class="np-slide-title">' . lightning_esc($title) . '</span>'
-                . '</span></a>';
+            $items .= trim(lightning_mold($mold_custom, array(
+                'act' => $i === 1 ? ' is-active' : '',
+                'href' => $link !== '' ? ' href="' . lightning_esc($link) . '"' : '',
+                'img' => lightning_esc($img),
+                'title' => lightning_esc($title),
+            )));
         }
         if ($i > 0) {
-            return '<div class="np-slider" data-slider data-interval="' . (int) lightning_get('slider_interval') . '">' . $items . '</div>';
+            return trim(lightning_mold($mold_box, array(
+                'interval' => (int) lightning_get('slider_interval'),
+                'items' => $items,
+            )));
         }
     }
     $count = (int) lightning_get('slider_count');
@@ -629,19 +650,23 @@ function lightning_slider_html()
             continue;
         }
         $i++;
-        $items .= '<a class="np-slide' . ($i === 1 ? ' is-active' : '') . '" href="' . lightning_esc($a->Url) . '"'
-            . ' style="background-image:url(' . lightning_esc($img) . ')">'
-            . '<span class="np-slide-shade"></span>'
-            . '<span class="np-slide-body">'
-            . (lightning_cat_name($a) !== '' ? '<span class="np-slide-tag">' . lightning_esc(lightning_cat_name($a)) . '</span>' : '')
-            . '<span class="np-slide-title">' . lightning_esc($a->Title) . '</span>'
-            . '<span class="np-slide-meta">' . lightning_date($a) . ' · 阅读 ' . (int) $a->ViewNums . '</span>'
-            . '</span></a>';
+        $np_cat = lightning_cat_name($a);
+        $items .= trim(lightning_mold($mold_auto, array(
+            'act' => $i === 1 ? ' is-active' : '',
+            'url' => lightning_esc($a->Url),
+            'img' => lightning_esc($img),
+            'tag' => $np_cat !== '' ? '<span class="np-slide-tag">' . lightning_esc($np_cat) . '</span>' : '',
+            'title' => lightning_esc($a->Title),
+            'meta' => lightning_date($a) . ' · 阅读 ' . (int) $a->ViewNums,
+        )));
     }
     if ($i === 0) {
         return '';
     }
-    return '<div class="np-slider" data-slider data-interval="' . (int) lightning_get('slider_interval') . '">' . $items . '</div>';
+    return trim(lightning_mold($mold_box, array(
+        'interval' => (int) lightning_get('slider_interval'),
+        'items' => $items,
+    )));
 }
 
 /** 热点推荐：1 条主推 + N 条紧凑列表 */
@@ -729,20 +754,31 @@ function lightning_hot_html()
     }
 
     $rows = '';
+    $mold_row = <<<'HTML'
+<li><a href="{url}">{tag}<span class="np-hot-t">{title}</span><span class="np-hot-d">{date}</span></a></li>
+HTML;
     foreach ($arts as $a) {
-        $rows .= '<li><a href="' . lightning_esc($a->Url) . '">'
-            . (lightning_cat_name($a) !== '' ? '<em class="np-tag">' . lightning_esc(lightning_cat_name($a)) . '</em>' : '')
-            . '<span class="np-hot-t">' . lightning_esc($a->Title) . '</span>'
-            . '<span class="np-hot-d">' . (lightning_on('date_block') ? lightning_dateblock($a, 'c') : lightning_date($a)) . '</span></a></li>';
+        $np_cat = lightning_cat_name($a);
+        $rows .= trim(lightning_mold($mold_row, array(
+            'url' => lightning_esc($a->Url),
+            'tag' => $np_cat !== '' ? '<em class="np-tag">' . lightning_esc($np_cat) . '</em>' : '',
+            'title' => lightning_esc($a->Title),
+            'date' => lightning_on('date_block') ? lightning_dateblock($a, 'c') : lightning_date($a),
+        )));
     }
 
     $lead_html = '';
+    $mold_lead = <<<'HTML'
+<a class="np-hot-lead" href="{url}"><h3 class="np-lead-title">{title}</h3><p class="np-lead-desc">{desc}</p><span class="np-lead-meta">{meta}</span></a>
+HTML;
     if ($lead) {
-        $lead_html = '<a class="np-hot-lead" href="' . lightning_esc($lead->Url) . '">'
-            . '<h3 class="np-lead-title">' . lightning_esc($lead->Title) . '</h3>'
-            . '<p class="np-lead-desc">' . lightning_esc($lead->Intro) . '</p>'
-            . '<span class="np-lead-meta">' . (lightning_cat_name($lead) !== '' ? lightning_esc(lightning_cat_name($lead)) . ' · ' : '') . lightning_date($lead) . '</span>'
-            . '</a>';
+        $np_lead_cat = lightning_cat_name($lead);
+        $lead_html = trim(lightning_mold($mold_lead, array(
+            'url' => lightning_esc($lead->Url),
+            'title' => lightning_esc($lead->Title),
+            'desc' => lightning_esc($lead->Intro),
+            'meta' => ($np_lead_cat !== '' ? lightning_esc($np_lead_cat) . ' · ' : '') . lightning_date($lead),
+        )));
     }
 
     $np_hot_t = trim((string) lightning_get('hot_title'));
@@ -750,11 +786,14 @@ function lightning_hot_html()
         $np_hot_t = '热点推荐';
     }
 
-    return '<section class="np-hot">'
-        . '<header class="np-block-head"><h2 class="np-block-title">' . lightning_esc($np_hot_t) . '</h2><span class="np-block-sub">HOT</span></header>'
-        . $lead_html
-        . ($rows !== '' ? '<ul class="np-hot-list">' . $rows . '</ul>' : '')
-        . '</section>';
+    $mold_box = <<<'HTML'
+<section class="np-hot"><header class="np-block-head"><h2 class="np-block-title">{title}</h2><span class="np-block-sub">HOT</span></header>{lead}{list}</section>
+HTML;
+    return trim(lightning_mold($mold_box, array(
+        'title' => lightning_esc($np_hot_t),
+        'lead' => $lead_html,
+        'list' => $rows !== '' ? '<ul class="np-hot-list">' . $rows . '</ul>' : '',
+    )));
 }
 
 /** 无配图时的备用封面（img/fallback-1..6.webp，按文章 ID 轮换） */
@@ -963,6 +1002,9 @@ function lightning_cat_sections_html()
     // 栏目区块的首篇放大由独立开关 lead_sections 控制，与「最新更新」互不影响
     $np_lead_on = lightning_on('lead_sections');
     $np_cnt = lightning_fill_count($num, $np_lead_on);
+    $mold_sec = <<<'HTML'
+<section class="np-sec"><header class="np-block-head"><h2 class="np-block-title"><a href="{url}">{title}</a></h2><span class="np-block-sub">{count} 篇</span><a class="np-block-more np-more-or" href="{url}">MORE<i class="np-more-arw" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12" focusable="false"><path d="M2.5 8h10M8.8 4.2 12.6 8l-3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></i></a></header><div class="np-grid np-grid-4">{cards}</div></section>
+HTML;
     $html = '';
     foreach ($rows as $r) {
         $cid = (int) $r['id'];
@@ -981,14 +1023,12 @@ function lightning_cat_sections_html()
             $np_i++;
         }
         $title = $r['title'] !== '' ? $r['title'] : $cate->Name;
-        $html .= '<section class="np-sec">'
-            . '<header class="np-block-head">'
-            . '<h2 class="np-block-title"><a href="' . lightning_esc($cate->Url) . '">' . lightning_esc($title) . '</a></h2>'
-            . '<span class="np-block-sub">' . (int) $cate->Count . ' 篇</span>'
-            . '<a class="np-block-more np-more-or" href="' . lightning_esc($cate->Url) . '">MORE<i class="np-more-arw" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12" focusable="false"><path d="M2.5 8h10M8.8 4.2 12.6 8l-3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></i></a>'
-            . '</header>'
-            . '<div class="np-grid np-grid-4">' . $cards . '</div>'
-            . '</section>';
+        $html .= trim(lightning_mold($mold_sec, array(
+            'url' => lightning_esc($cate->Url),
+            'title' => lightning_esc($title),
+            'count' => (int) $cate->Count,
+            'cards' => $cards,
+        )));
     }
     return $html;
 }
@@ -1000,6 +1040,12 @@ function lightning_rank_col($title, $sub, $items, $mode, $db = null, $show_view 
         $db = lightning_on('date_block');
     }
     $rows = '';
+    $mold_db = <<<'HTML'
+<li class="has-db">{no}{link}{date}{vw}</li>
+HTML;
+    $mold_sm = <<<'HTML'
+<li>{no}{link}<span class="np-rank-tip">{tip}</span></li>
+HTML;
     $i = 0;
     foreach ($items as $a) {
         $i++;
@@ -1012,15 +1058,28 @@ function lightning_rank_col($title, $sub, $items, $mode, $db = null, $show_view 
             $vw_html = ($mode === 'hot' && $show_view)
                 ? '<span class="np-db np-db-a np-db-vw" title="阅读 ' . $vw . '"><b>' . $vs . '</b><em>阅</em></span>'
                 : '';
-            $rows .= '<li class="has-db">' . $no . $link
-                . lightning_dateblock($a, 'a') . $vw_html . '</li>';
+            $rows .= trim(lightning_mold($mold_db, array(
+                'no' => $no,
+                'link' => $link,
+                'date' => lightning_dateblock($a, 'a'),
+                'vw' => $vw_html,
+            )));
         } else {
-            $rows .= '<li>' . $no . $link
-                . '<span class="np-rank-tip">' . ($mode === 'hot' ? $vs : lightning_date($a)) . '</span></li>';
+            $rows .= trim(lightning_mold($mold_sm, array(
+                'no' => $no,
+                'link' => $link,
+                'tip' => $mode === 'hot' ? $vs : lightning_date($a),
+            )));
         }
     }
-    return '<div class="np-rank-col"><header class="np-block-head"><h2 class="np-block-title">' . $title . '</h2>'
-        . '<span class="np-block-sub">' . $sub . '</span></header><ol class="np-rank-list">' . $rows . '</ol></div>';
+    $mold_box = <<<'HTML'
+<div class="np-rank-col"><header class="np-block-head"><h2 class="np-block-title">{title}</h2><span class="np-block-sub">{sub}</span></header><ol class="np-rank-list">{rows}</ol></div>
+HTML;
+    return trim(lightning_mold($mold_box, array(
+        'title' => $title,
+        'sub' => $sub,
+        'rows' => $rows,
+    )));
 }
 
 /** 榜单：热门阅读 / 最新发布 / 栏目总览 */
@@ -1041,6 +1100,9 @@ function lightning_rank_html()
     $col = 'lightning_rank_col';
 
     $cate_rows = '';
+    $mold_cate = <<<'HTML'
+<li class="has-db">{no}<a href="{url}">{name}</a><span class="np-db np-db-a np-db-vw" title="{count} 条"><b>{count_s}</b><em>条</em></span></li>
+HTML;
     $ci = 0;
     foreach ($zbp->categorys as $cate) {
         if ((int) $cate->ID <= 0) {
@@ -1049,20 +1111,29 @@ function lightning_rank_html()
         $ci++;
         $cnt = (int) $cate->Count;
         $cnt_s = $cnt >= 10000 ? (round($cnt / 10000, 1) . '万') : (string) $cnt;
-        $cate_rows .= '<li class="has-db"><span class="np-rank-no' . ($ci <= 3 ? ' is-top' : '') . '">' . $ci . '</span>'
-            . '<a href="' . lightning_esc($cate->Url) . '">' . lightning_esc($cate->Name) . '</a>'
-            . '<span class="np-db np-db-a np-db-vw" title="' . $cnt . ' 条"><b>' . $cnt_s . '</b><em>条</em></span></li>';
+        $cate_rows .= trim(lightning_mold($mold_cate, array(
+            'no' => '<span class="np-rank-no' . ($ci <= 3 ? ' is-top' : '') . '">' . $ci . '</span>',
+            'url' => lightning_esc($cate->Url),
+            'name' => lightning_esc($cate->Name),
+            'count' => $cnt,
+            'count_s' => $cnt_s,
+        )));
         if ($ci >= $n) {
             break;
         }
     }
 
-    return '<section class="np-ranks">'
-        . $col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
-        . $col('最新发布', 'NEW', $new, 'new')
-        . '<div class="np-rank-col"><header class="np-block-head"><h2 class="np-block-title">栏目总览</h2>'
-        . '<span class="np-block-sub">CHANNEL</span></header><ol class="np-rank-list">' . $cate_rows . '</ol></div>'
-        . '</section>';
+    $mold_channel = <<<'HTML'
+<div class="np-rank-col"><header class="np-block-head"><h2 class="np-block-title">栏目总览</h2><span class="np-block-sub">CHANNEL</span></header><ol class="np-rank-list">{rows}</ol></div>
+HTML;
+    $mold_box = <<<'HTML'
+<section class="np-ranks">{cols}</section>
+HTML;
+    return trim(lightning_mold($mold_box, array(
+        'cols' => $col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
+            . $col('最新发布', 'NEW', $new, 'new')
+            . trim(lightning_mold($mold_channel, array('rows' => $cate_rows))),
+    )));
 }
 
 /** 文章页右栏：热门阅读 + 最新发布（上下两栏；条数默认 6，与首页排行榜同款日期/阅读块） */
@@ -1078,10 +1149,13 @@ function lightning_rank_side_html($n = 6)
     $n = (int) $n;
     $hot = $zbp->GetArticleList('*', null, array('log_ViewNums' => 'DESC'), $n, null);
     $new = $zbp->GetArticleList('*', null, array('log_PostTime' => 'DESC'), $n, null);
-    return '<aside class="np-art-rank"><div class="np-rank-side">'
-        . lightning_rank_col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
-        . lightning_rank_col('最新发布', 'NEW', $new, 'new')
-        . '</div></aside>';
+    $mold_box = <<<'HTML'
+<aside class="np-art-rank"><div class="np-rank-side">{cols}</div></aside>
+HTML;
+    return trim(lightning_mold($mold_box, array(
+        'cols' => lightning_rank_col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
+            . lightning_rank_col('最新发布', 'NEW', $new, 'new'),
+    )));
 }
 
 /**
@@ -1610,6 +1684,9 @@ function lightning_today_html()
         return '';
     }
     $li = '';
+    $mold_card = <<<'HTML'
+<a class="np-today-card" href="{url}"><span class="np-today-top">{cat}<time class="np-today-date"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{day}</time>{views}</span><span class="np-today-t">{title}</span>{intro}</a>
+HTML;
     foreach ($arts as $a) {
         $url = htmlspecialchars((string) $a->Url, ENT_QUOTES, 'UTF-8');
         $title = htmlspecialchars((string) $a->Title, ENT_QUOTES, 'UTF-8');
@@ -1626,15 +1703,14 @@ function lightning_today_html()
         if ($txt !== '' && $txt !== $full) {
             $txt = preg_replace('/[\s,，、;；:：。.]+$/u', '', $txt) . '…';
         }
-        $li .= '<a class="np-today-card" href="' . $url . '">'
-            . '<span class="np-today-top">'
-            . ($cname !== '' ? '<em class="np-today-cat">' . $cname . '</em>' : '<em class="np-today-cat">' . ($is_today ? '今日' : '近期') . '</em>')
-            . '<time class="np-today-date"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' . $day . '</time>'
-            . (lightning_on('card_show_views') ? '<em class="np-today-views">阅读 ' . (int) $a->ViewNums . '</em>' : '')
-            . '</span>'
-            . '<span class="np-today-t">' . $title . '</span>'
-            . ($txt !== '' ? '<span class="np-today-intro">' . htmlspecialchars($txt, ENT_QUOTES, 'UTF-8') . '</span>' : '')
-            . '</a>';
+        $li .= trim(lightning_mold($mold_card, array(
+            'url' => $url,
+            'cat' => '<em class="np-today-cat">' . ($cname !== '' ? $cname : ($is_today ? '今日' : '近期')) . '</em>',
+            'day' => $day,
+            'views' => lightning_on('card_show_views') ? '<em class="np-today-views">阅读 ' . (int) $a->ViewNums . '</em>' : '',
+            'title' => $title,
+            'intro' => $txt !== '' ? '<span class="np-today-intro">' . htmlspecialchars($txt, ENT_QUOTES, 'UTF-8') . '</span>' : '',
+        )));
     }
     $tt = trim((string) lightning_get('today_title'));
     if ($tt === '') {
@@ -1650,10 +1726,14 @@ function lightning_today_html()
     if ($turl !== '') {
         $tname_html = '<a href="' . htmlspecialchars($turl, ENT_QUOTES, 'UTF-8') . '">' . $tname_html . '</a>';
     }
-    return '<section class="np-sec np-today">'
-        . '<header class="np-block-head"><h2 class="np-block-title">' . $tname_html . '</h2>'
-        . '<span class="np-block-sub">' . ($is_today ? 'TODAY · ' : 'LATEST · ') . count($arts) . ' 篇</span></header>'
-        . '<div class="np-today-grid">' . $li . '</div></section>';
+    $mold_box = <<<'HTML'
+<section class="np-sec np-today"><header class="np-block-head"><h2 class="np-block-title">{title}</h2><span class="np-block-sub">{sub}</span></header><div class="np-today-grid">{cards}</div></section>
+HTML;
+    return trim(lightning_mold($mold_box, array(
+        'title' => $tname_html,
+        'sub' => ($is_today ? 'TODAY · ' : 'LATEST · ') . count($arts) . ' 篇',
+        'cards' => $li,
+    )));
 }
 
 /** 首页「最新更新」上方的精选卡片（后台指定文章或页面，固定展示，空则不显示） */
