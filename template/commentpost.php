@@ -39,19 +39,19 @@
 </div>
 <script>
 (function () {
-  var ta = document.getElementById('txaArticle');
-  var cnt = document.getElementById('npCmtCount');
+  let ta = document.getElementById('txaArticle');
+  let cnt = document.getElementById('npCmtCount');
   function count() { if (ta && cnt) { cnt.textContent = ta.value.length; } }
   if (ta) { ta.addEventListener('input', count); count(); }
 
-  var replyTo = document.getElementById('npCmtReplyTo');
-  var cancel = document.getElementById('cancel-reply');
-  var rev = document.getElementById('inpRevID');
+  let replyTo = document.getElementById('npCmtReplyTo');
+  let cancel = document.getElementById('cancel-reply');
+  let rev = document.getElementById('inpRevID');
 
   document.querySelectorAll('.np-comment-reply').forEach(function (link) {
     link.addEventListener('click', function () {
-      var id = link.getAttribute('data-cmt-id') || '';
-      var name = link.getAttribute('data-cmt-name') || '';
+      let id = link.getAttribute('data-cmt-id') || '';
+      let name = link.getAttribute('data-cmt-name') || '';
       if (replyTo) {
         replyTo.style.display = 'block';
         replyTo.textContent = '正在回复 @' + name + (id ? '（#' + id + '）' : '');

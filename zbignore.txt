@@ -1,0 +1,3 @@
+# 主题更新时应保留下来的站点自有内容（Z-Blog 打包/更新时忽略）
+img/custom/
+screenshot.png

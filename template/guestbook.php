@@ -9,7 +9,7 @@
 {template:topbar}
 
 {php}
-$np_gb = np_gb_wall($article);
+$np_gb = lightning_gb_wall($article);
 $np_gb_html = $np_gb['html'];
 $np_gb_page = $np_gb['page'];
 $np_gb_pages = $np_gb['pages'];
@@ -18,10 +18,10 @@ $np_gb_nick_mode = $np_gb['nick_mode'];
 $np_gb_nick_default = htmlspecialchars($np_gb['nick_default'], ENT_QUOTES, 'UTF-8');
 $np_gb_mail_mode = $np_gb['mail_mode'];
 $np_gb_verify_off = !empty($np_gb['verify_off']);
-$np_gb_title = trim((string) newspro_get('gb_title'));
+$np_gb_title = trim((string) lightning_get('gb_title'));
 if ($np_gb_title === '') { $np_gb_title = $article->Title; }
 $np_gb_title = htmlspecialchars($np_gb_title, ENT_QUOTES, 'UTF-8');
-$np_gb_desc = trim((string) newspro_get('gb_desc'));
+$np_gb_desc = trim((string) lightning_get('gb_desc'));
 if ($np_gb_desc === '') { $np_gb_desc = '想说什么都可以写在这里，看到都会回。'; }
 $np_gb_desc = htmlspecialchars($np_gb_desc, ENT_QUOTES, 'UTF-8');
 $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
@@ -51,7 +51,7 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
     <aside class="np-gb-side" id="gbform">
       <div class="np-gb-note">
         <h2 class="np-gb-note-t">留言须知</h2>
-        <div class="np-gb-note-body">{php}echo np_gb_notice_html();{/php}</div>
+        <div class="np-gb-note-body">{php}echo lightning_gb_notice_html();{/php}</div>
       </div>
 
       {if $article.IsLock}
@@ -98,7 +98,7 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
           {/if}
 
           {if $np_gb_verify_off}
-          <input type="hidden" name="npGbNoVerify" value="{php}echo np_gb_verify_token($article->ID);{/php}" />
+          <input type="hidden" name="npGbNoVerify" value="{php}echo lightning_gb_verify_token($article->ID);{/php}" />
           {else}
           {template:commentpost-verify}
           {/if}
@@ -135,21 +135,21 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
 
 <script>
 (function () {
-  var ta = document.getElementById('txaArticle');
-  var cnt = document.getElementById('npGbCount');
+  let ta = document.getElementById('txaArticle');
+  let cnt = document.getElementById('npGbCount');
 
   function count() { if (ta && cnt) { cnt.textContent = ta.value.length; } }
   if (ta) { ta.addEventListener('input', count); count(); }
 
   window.npGbSubmit = function () {
-    var name = document.getElementById('inpName');
-    var mail = document.getElementById('inpEmail');
+    let name = document.getElementById('inpName');
+    let mail = document.getElementById('inpEmail');
     if (name && !name.value.trim()) {
       name.value = name.getAttribute('data-default') || '路过的朋友';
     }
     if (mail) {
-      var mm = mail.getAttribute('data-mail-mode');
-      var v = (mail.value || '').trim();
+      let mm = mail.getAttribute('data-mail-mode');
+      let v = (mail.value || '').trim();
       if (mm === 'required' && !v) {
         alert('请填写邮箱');
         mail.focus();
@@ -169,7 +169,7 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
 
   /* 1.5.6：留言墙由服务端渲染，AJAX 成功后没有插入锚点。
      提交成功即刷新本页，并定位到刚发的那条（待审核则给提示）。 */
-  function npGbMark(id) {
+  function lightningGbMark(id) {
     try {
       sessionStorage.setItem('np_gb_just', id ? String(id) : '1');
     } catch (e) {}
@@ -177,21 +177,21 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
 
   if (window.zbp && zbp.plugin && zbp.plugin.on) {
     zbp.plugin.on('comment.post.success', 'npGbReload', function (t, resp) {
-      var d = (resp && resp.data) ? resp.data : resp;
-      npGbMark(d && d.ID ? d.ID : 0);
+      let d = (resp && resp.data) ? resp.data : resp;
+      lightningGbMark(d && d.ID ? d.ID : 0);
       window.location.reload();
     });
   }
 
   (function () {
-    var just = null;
+    let just = null;
     try {
       just = sessionStorage.getItem('np_gb_just');
       sessionStorage.removeItem('np_gb_just');
     } catch (e) {}
     if (!just) { return; }
 
-    var el = just !== '1' ? document.getElementById('gb' + just) : null;
+    let el = just !== '1' ? document.getElementById('gb' + just) : null;
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.style.transition = 'box-shadow .5s';
@@ -200,9 +200,9 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
       return;
     }
 
-    var form = document.querySelector('.np-gb-form');
+    let form = document.querySelector('.np-gb-form');
     if (!form) { return; }
-    var tip = document.createElement('div');
+    let tip = document.createElement('div');
     tip.style.cssText = 'margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#fff7ec;border:1px solid #f3dcc0;color:#8a5a20;font-size:13px;line-height:1.6;';
     tip.textContent = {if $user.ID>0}'留言已提交。'{else}'留言已提交，审核通过后会显示在留言墙。'{/if};
     form.insertBefore(tip, form.firstChild);
@@ -210,10 +210,10 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
 
   document.querySelectorAll('.np-gb-body').forEach(function (el) {
     if ((el.textContent || '').length < 160) { return; }
-    var lh = parseFloat(window.getComputedStyle(el).lineHeight) || 24;
+    let lh = parseFloat(window.getComputedStyle(el).lineHeight) || 24;
     if (el.scrollHeight <= lh * 6 + 8) { return; }
     el.classList.add('is-clamp');
-    var b = document.createElement('button');
+    let b = document.createElement('button');
     b.type = 'button';
     b.className = 'np-gb-more';
     b.textContent = '展开全文';
@@ -224,16 +224,16 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
     el.parentNode.insertBefore(b, el.nextSibling);
   });
 
-  var replyTo = document.getElementById('npGbReplyTo');
-  var cancelReply = document.getElementById('cancel-reply');
+  let replyTo = document.getElementById('npGbReplyTo');
+  let cancelReply = document.getElementById('cancel-reply');
   document.querySelectorAll('.np-gb-reply-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var id = btn.getAttribute('data-id');
-      var name = btn.getAttribute('data-name') || '';
+      let id = btn.getAttribute('data-id');
+      let name = btn.getAttribute('data-name') || '';
       if (window.zbp && zbp.comment && zbp.comment.reply) {
         zbp.comment.reply(id);
       } else {
-        var rev = document.getElementById('inpRevID');
+        let rev = document.getElementById('inpRevID');
         if (rev) { rev.value = id; }
       }
       if (replyTo) {
@@ -254,10 +254,10 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
   }
 
   document.querySelectorAll('.np-gb-like').forEach(function (btn) {
-    var id = btn.getAttribute('data-id');
-    var num = btn.querySelector('.np-gb-like-num');
-    var key = 'np_gb_like_' + id;
-    var liked = false;
+    let id = btn.getAttribute('data-id');
+    let num = btn.querySelector('.np-gb-like-num');
+    let key = 'np_gb_like_' + id;
+    let liked = false;
     try { liked = localStorage.getItem(key) === '1'; } catch (e) {}
     if (liked) { btn.classList.add('is-on'); num.textContent = '1'; }
     btn.addEventListener('click', function () {

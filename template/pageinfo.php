@@ -28,31 +28,31 @@ $np_pg_time = !empty($article->PostTime) ? date('Y-m-d', (int) $article->PostTim
 $np_letter = $np_al !== '' ? strtoupper(mb_substr($np_al, 0, 1, 'UTF-8')) : 'I';
 $np_accent = $np_al === 'contact' ? '#0e9f8a' : ($np_al === 'disclaimer' ? '#63739a' : '#ff6a00');
 
-$np_prep = np_pageinfo_prepare($article->Content);
+$np_prep = lightning_pageinfo_prepare($article->Content);
 $np_lead = $np_prep['lead'];
 $np_sections = $np_prep['sections'];
 
 /* 正文图片：沿用文章页的悬浮与点击看大图开关 */
 $np_img_cls = '';
-if (np_on('art_img_shadow')) {
+if (lightning_on('art_img_shadow')) {
     $np_img_cls .= ' np-img-shadow';
 }
-if (np_on('art_img_lightbox')) {
+if (lightning_on('art_img_lightbox')) {
     $np_img_cls .= ' np-img-zoom';
 }
 
 /* 联系页：把列表项排成「通道卡」 */
 if ($np_al === 'contact') {
     foreach ($np_sections as $np_k => $np_s) {
-        $np_sections[$np_k]['body'] = preg_replace_callback('#<ul[^>]*>(.*?)</ul>#is', function ($m) {
+        $np_sections[$np_k]['body'] = preg_replace_callback('#<ul[^>]*>([^<]*(?:<(?!/ul>)[^<]*)*)</ul>#is', function ($m) {
             $items = '';
-            if (preg_match_all('#<li[^>]*>(.*?)</li>#is', $m[1], $mm)) {
+            if (preg_match_all('#<li[^>]*>([^<]*(?:<(?!/li>)[^<]*)*)</li>#is', $m[1], $mm)) {
                 foreach ($mm[1] as $li) {
                     $t = '';
                     $d = $li;
-                    if (preg_match('#<strong[^>]*>(.*?)</strong>#is', $li, $ms)) {
+                    if (preg_match('#<strong[^>]*>([^<]*)</strong>#is', $li, $ms)) {
                         $t = trim(strip_tags($ms[1]));
-                        $d = trim(preg_replace('#<strong[^>]*>.*?</strong>#is', '', $li, 1));
+                        $d = trim(preg_replace('#<strong[^>]*>[^<]*</strong>#is', '', $li, 1));
                     } elseif (preg_match('#^([^：:]{1,12})[：:]#u', trim(strip_tags($li)), $mc)) {
                         $t = $mc[1];
                         $d = trim(preg_replace('#^[^：:]{1,12}[：:]#u', '', trim($li), 1));
@@ -85,9 +85,9 @@ foreach ($np_prep['toc'] as $np_i => $np_it) {
 }
 
 $np_pg_links = '';
-foreach (np_footer_page_defs() as $np_nm => $np_a) {
+foreach (lightning_footer_page_defs() as $np_nm => $np_a) {
     if (strtolower($np_a) === $np_al) { continue; }
-    $np_other = np_footer_find_page($np_a, $np_nm);
+    $np_other = lightning_footer_find_page($np_a, $np_nm);
     if ($np_other) {
         $np_pg_links .= '<a class="np-info-link" href="' . htmlspecialchars($np_other->Url) . '"><span>' . htmlspecialchars($np_nm) . '</span><em>→</em></a>';
     }
@@ -155,16 +155,16 @@ foreach ($zbp->GetPageList() as $np_page) {
 
 <script>
 (function(){
-  var secs = [].slice.call(document.querySelectorAll('.np-inf-sec'));
-  var links = [].slice.call(document.querySelectorAll('.np-info-toc-a'));
+  let secs = [].slice.call(document.querySelectorAll('.np-inf-sec'));
+  let links = [].slice.call(document.querySelectorAll('.np-info-toc-a'));
   if (!secs.length || !links.length) return;
   function setActive(id){
     links.forEach(function(a){ a.classList.toggle('is-active', a.getAttribute('data-sec') === id); });
   }
   function tick(){
-    var top = window.scrollY + 150, cur = secs[0].querySelector('.np-inf-h').id;
+    let top = window.scrollY + 150, cur = secs[0].querySelector('.np-inf-h').id;
     secs.forEach(function(s){
-      var h = s.querySelector('.np-inf-h');
+      let h = s.querySelector('.np-inf-h');
       if (h.getBoundingClientRect().top + window.scrollY <= top) cur = h.id;
     });
     setActive(cur);

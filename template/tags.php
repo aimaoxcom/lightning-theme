@@ -17,10 +17,10 @@
         <span>{$np_tags_stat}</span>
         {if $np_tags_page_all > 1}<span class="np-tags-dot">·</span><span>第 {$np_tags_page} / {$np_tags_page_all} 页</span>{/if}
       </div>
-      <form class="np-tags-search" action="{$np_tags_url}" method="get" role="search">
+      <form class="np-tags-search" action="{$lightning_tags_url}" method="get" role="search">
         <input type="search" name="q" value="{$np_tags_q}" placeholder="输入标签名筛选，如 电影" aria-label="搜索标签" />
         <button type="submit">搜索</button>
-        {if $np_tags_q}<a class="np-tags-clear" href="{$np_tags_url}">清除</a>{/if}
+        {if $np_tags_q}<a class="np-tags-clear" href="{$lightning_tags_url}">清除</a>{/if}
       </form>
     </div>
   </section>

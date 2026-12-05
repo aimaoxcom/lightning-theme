@@ -18,7 +18,7 @@
   $np_list = $zbp->GetArticleList('*', $np_where, array('log_PostTime' => 'DESC'), $np_num, ($np_p - 1) * $np_num);
   echo '<div class="np-grid np-grid-4">';
   foreach ($np_list as $np_a) {
-      echo newspro_card_html($np_a, true);
+      echo lightning_card_html($np_a, true, 'content');
   }
   echo '</div>';
   if (!$np_list) { echo '<div class="np-empty">还没有文章。</div>'; }

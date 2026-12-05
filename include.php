@@ -14,7 +14,7 @@ if (!defined('ZBP_PATH')) {
 RegisterPlugin('Lightning', 'ActivePlugin_Lightning', 'UninstallPlugin_Lightning');
 
 /** 主题默认配置 */
-function newspro_defaults()
+function lightning_defaults()
 {
     return array(
         'logo_text'         => '闪电',
@@ -126,6 +126,31 @@ function newspro_defaults()
         'card_show_intro'   => '1',
         'card_show_views'   => '1',
         'card_excerpt_len'  => '60',
+        'intro_auto'        => '1',    // 发布时自动补摘要
+        'intro_auto_len'    => '120',  // 自动摘要截取字数
+        'lead_index'        => '1',    // 首页「最新更新」首篇放大
+        'lead_sections'     => '1',    // 首页栏目区块首篇放大
+        'lead_list'         => '1',    // 栏目页首条放大
+        'lead_custom'       => '',     // 大卡自定义：区块|文章ID|封面|标题|链接
+        'sep_style'         => 'dash', // 版块分隔线：none/line/dash
+        'sep_gap'           => '48',   // 版块段间距（px）
+        'today_on'          => '1',    // 今日速览条
+        'today_num'         => '5',    // 今日速览条数
+        'today_title'       => '今日速览',
+        'today_title_alt'   => '近期速览',
+        'today_urls'        => '',     // 今日速览手选文章（每行一个网址）；留空自动取最新
+        'picks_row'         => '1',    // 精选区用横排卡（图左文右）
+        'intro_on_index'    => '0',    // 站点介绍条：首页
+        'intro_on_cat'      => '0',    // 站点介绍条：栏目页（导航下方）
+        'intro_on_single'   => '0',    // 站点介绍条：内容页（导航下方）
+        'intro_title'       => '一款给认真写字的人做的 Z-Blog 主题',
+        'intro_text'        => 'Lightning 不靠堆动效取胜：头图、精选、分区、最新流四层信息按重要性往下排，零外部依赖，参数都在后台。装好即可用，想改也不用碰代码。',
+        'intro_btn1_t'      => '看看主题介绍',
+        'intro_btn1_u'      => '/lightning.html',
+        'intro_btn2_t'      => '使用说明',
+        'intro_btn2_u'      => '/docs.html',
+        'view_toggle'       => '1',    // 列表页「卡片/列表」切换
+        'art_aside'         => '1',    // 文章页右侧榜单栏（热门阅读 + 最新发布）
         'art_show_cat'      => '1',
         'art_show_date'     => '1',
         'art_show_views'    => '1',
@@ -191,27 +216,72 @@ function newspro_defaults()
 }
 
 /** 开关型配置：返回 true / false */
-function np_on($key)
+function lightning_on($key)
 {
-    return newspro_get($key) === '1';
+    return lightning_get($key) === '1';
 }
 
-function newspro_get($key)
+function lightning_get($key)
 {
     global $zbp;
     $cfg = $zbp->Config('Lightning');
     if (isset($cfg->$key) && $cfg->$key !== '') {
         return $cfg->$key;
     }
-    $def = newspro_defaults();
+    $def = lightning_defaults();
     return isset($def[$key]) ? $def[$key] : '';
+}
+
+/** 从正文 HTML 里截一段纯文本，用作摘要：去脚本与样式、去标签、压空白、按字截断 */
+function lightning_text_excerpt($html, $len = 120)
+{
+    $len = (int) $len;
+    if ($len <= 0) {
+        $len = 120;
+    }
+    $t = preg_replace('/<(script|style)\b[^>]*>(?:[^<]|<(?!/\1))*<\/\1>/is', ' ', (string) $html);
+    $t = strip_tags((string) $t);
+    $t = html_entity_decode((string) $t, ENT_QUOTES, 'UTF-8');
+    $t = preg_replace('/[\s\x{00A0}]+/u', ' ', (string) $t);
+    $t = trim((string) $t);
+    if ($t === '') {
+        return '';
+    }
+    $cut = false;
+    if (function_exists('mb_strlen') ? mb_strlen($t, 'UTF-8') > $len : strlen($t) > $len) {
+        $cut = true;
+    }
+    $t = function_exists('mb_substr') ? mb_substr($t, 0, $len, 'UTF-8') : substr($t, 0, $len);
+    $t = preg_replace('/[\s,，、;；:：]+$/u', '', $t);
+    return $cut && $t !== '' ? $t . '…' : $t;
+}
+
+/**
+ * 发布 / 保存文章时补摘要：只处理摘要为空的，已有摘要一律不动
+ * 挂在 Filter_Plugin_PostArticle_Core 上，在写库之前执行
+ */
+function lightning_auto_intro(&$article)
+{
+    if (!lightning_on('intro_auto')) {
+        return;
+    }
+    if (!is_object($article) || !isset($article->Intro)) {
+        return;
+    }
+    if (trim(strip_tags((string) $article->Intro)) !== '') {
+        return;
+    }
+    $t = lightning_text_excerpt(isset($article->Content) ? $article->Content : '', (int) lightning_get('intro_auto_len'));
+    if ($t !== '') {
+        $article->Intro = $t;
+    }
 }
 
 /**
  * SEO 模板占位符替换：把 {site} {sep} {cate} {title} {tags} 换掉
  * 模板为空时返回空串，调用方据此走默认逻辑
  */
-function np_seo_tpl($tpl, $map)
+function lightning_seo_tpl($tpl, $map)
 {
     $tpl = trim((string) $tpl);
     if ($tpl === '') {
@@ -228,15 +298,15 @@ function np_seo_tpl($tpl, $map)
 /**
  * 关键词收尾过滤：去空、去重、按字数跳过过长词、按数量上限截断
  */
-function np_kw_final($kw)
+function lightning_kw_final($kw)
 {
     $kw = trim((string) $kw);
     if ($kw === '') {
         return '';
     }
-    $max   = (int) newspro_get('seo_keys_max');
-    $dedup = (string) newspro_get('seo_keys_dedup') === '1';
-    $skip  = (int) newspro_get('seo_keys_skip_len');
+    $max   = (int) lightning_get('seo_keys_max');
+    $dedup = (string) lightning_get('seo_keys_dedup') === '1';
+    $skip  = (int) lightning_get('seo_keys_skip_len');
     $arr   = explode(',', $kw);
     $out   = array();
     foreach ($arr as $w) {
@@ -258,11 +328,11 @@ function np_kw_final($kw)
     return mb_substr(implode(',', $out), 0, 180, 'UTF-8');
 }
 
-function newspro_esc($s)
+function lightning_esc($s)
 {    return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 }
 
-function newspro_date($article)
+function lightning_date($article)
 {
     return date('Y-m-d', (int) $article->PostTime);
 }
@@ -272,9 +342,9 @@ function newspro_date($article)
  * 列表里把日期做成一个视觉块，比一行灰字更醒目，也更有节奏。
  * $style = 'a' 竖块（带边框，用于榜单/列表）；'c' 无框（用于窄侧栏）
  */
-function newspro_dateblock($article, $style = 'a')
+function lightning_dateblock($article, $style = 'a')
 {
-    if (!np_on('date_block')) {
+    if (!lightning_on('date_block')) {
         return '';
     }
     $t = (int) $article->PostTime;
@@ -290,7 +360,7 @@ function newspro_dateblock($article, $style = 'a')
     return '<span class="np-db np-db-a' . $today . '"><b>' . $dstr . '</b><em>' . $month . '月</em>' . $extra . '</span>';
 }
 
-function newspro_cat_name($article)
+function lightning_cat_name($article)
 {
     global $zbp;
     if (!is_object($article)) {
@@ -306,11 +376,11 @@ function newspro_cat_name($article)
     return '';
 }
 
-/** GD 缩略图（按需生成，缓存到 zb_users/cache/newspro_thumb/） */
-function newspro_thumb($article, $w = 400, $h = 250)
+/** GD 缩略图（按需生成，缓存到 zb_users/cache/lightning_thumb/） */
+function lightning_thumb($article, $w = 400, $h = 250)
 {
     global $zbp;
-    if (newspro_get('thumb_on') !== '1') {
+    if (lightning_get('thumb_on') !== '1') {
         return '';
     }
     $imgs = $article->AllImages;
@@ -322,9 +392,9 @@ function newspro_thumb($article, $w = 400, $h = 250)
     }
     $src = $imgs[0];
 
-    $dir = $zbp->usersdir . 'cache/newspro_thumb/';
+    $dir = $zbp->usersdir . 'cache/lightning_thumb/';
     $file = md5($src) . '-' . $w . 'x' . $h . '.jpg';
-    $url = $zbp->host . 'zb_users/cache/newspro_thumb/' . $file;
+    $url = $zbp->host . 'zb_users/cache/lightning_thumb/' . $file;
     if (is_file($dir . $file)) {
         return $url;
     }
@@ -369,7 +439,7 @@ function newspro_thumb($article, $w = 400, $h = 250)
 }
 
 /** 读取本地图片的固有宽高，用于给 <img> 补 width/height（避免布局跳动） */
-function newspro_img_wh($url)
+function lightning_img_wh($url)
 {
     static $cache = array();
     global $zbp;
@@ -403,10 +473,10 @@ function newspro_img_wh($url)
 }
 
 /** 文章页封面：取正文首图按比例缩小，不裁剪（限制在 maxw×maxh 内等比适配） */
-function newspro_cover_img($article, $maxw = 1200, $maxh = 560)
+function lightning_cover_img($article, $maxw = 1200, $maxh = 560)
 {
     global $zbp;
-    if (newspro_get('thumb_on') !== '1' || !is_object($article)) {
+    if (lightning_get('thumb_on') !== '1' || !is_object($article)) {
         return '';
     }
     $imgs = $article->AllImages;
@@ -420,7 +490,7 @@ function newspro_cover_img($article, $maxw = 1200, $maxh = 560)
     if (!function_exists('imagecreatetruecolor')) {
         return $src;
     }
-    $dir = $zbp->usersdir . 'cache/newspro_cover/';
+    $dir = $zbp->usersdir . 'cache/lightning_cover/';
     if (!is_dir($dir)) {
         @mkdir($dir, 0755, true);
     }
@@ -441,7 +511,7 @@ function newspro_cover_img($article, $maxw = 1200, $maxh = 560)
     $w = (int) round($ow * $scale);
     $h = (int) round($oh * $scale);
     $file = md5($src) . '-cover-' . $w . 'x' . $h . '.jpg';
-    $url = $zbp->host . 'zb_users/cache/newspro_cover/' . $file;
+    $url = $zbp->host . 'zb_users/cache/lightning_cover/' . $file;
     if (is_file($dir . $file)) {
         return $url;
     }
@@ -469,7 +539,7 @@ function newspro_cover_img($article, $maxw = 1200, $maxh = 560)
 }
 
 /** 从正文里摘掉第一张图（避免与封面重复），并清掉因此变空的段落 */
-function newspro_strip_first_image($html)
+function lightning_strip_first_image($html)
 {
     $html = (string) $html;
     if (stripos($html, '<img') === false) {
@@ -483,7 +553,7 @@ function newspro_strip_first_image($html)
 }
 
 /** 取带封面图的最新文章 */
-function newspro_cover_articles($count = 5, $where = null, $skip = 0)
+function lightning_cover_articles($count = 5, $where = null, $skip = 0)
 {
     global $zbp;
     $list = array();
@@ -505,12 +575,12 @@ function newspro_cover_articles($count = 5, $where = null, $skip = 0)
 }
 
 /** 首页头图（优先用后台配置的图片，其次自动取最新带封面文章） */
-function newspro_slider_html()
+function lightning_slider_html()
 {
-    if (!np_on('show_slider')) {
+    if (!lightning_on('show_slider')) {
         return '';
     }
-    $custom = trim((string) newspro_get('slider_images'));
+    $custom = trim((string) lightning_get('slider_images'));
     if ($custom !== '') {
         $items = '';
         $i = 0;
@@ -524,7 +594,7 @@ function newspro_slider_html()
             if ($img === '') {
                 continue;
             }
-            $img = np_webp_swap($img);
+            $img = lightning_webp_swap($img);
             if (strpos($img, 'http') !== 0) {
                 $img = $GLOBALS['zbp']->host . 'zb_users/theme/' . $GLOBALS['zbp']->theme . '/' . ltrim($img, '/');
             }
@@ -532,67 +602,67 @@ function newspro_slider_html()
             $link = isset($parts[2]) ? trim($parts[2]) : '';
             $i++;
             $items .= '<a class="np-slide' . ($i === 1 ? ' is-active' : '') . '"'
-                . ($link !== '' ? ' href="' . newspro_esc($link) . '"' : '')
-                . ' style="background-image:url(' . newspro_esc($img) . ')">'
+                . ($link !== '' ? ' href="' . lightning_esc($link) . '"' : '')
+                . ' style="background-image:url(' . lightning_esc($img) . ')">'
                 . '<span class="np-slide-shade"></span>'
                 . '<span class="np-slide-body">'
-                . '<span class="np-slide-title">' . newspro_esc($title) . '</span>'
+                . '<span class="np-slide-title">' . lightning_esc($title) . '</span>'
                 . '</span></a>';
         }
         if ($i > 0) {
-            return '<div class="np-slider" data-slider data-interval="' . (int) newspro_get('slider_interval') . '">' . $items . '</div>';
+            return '<div class="np-slider" data-slider data-interval="' . (int) lightning_get('slider_interval') . '">' . $items . '</div>';
         }
     }
-    $count = (int) newspro_get('slider_count');
+    $count = (int) lightning_get('slider_count');
     if ($count <= 0) {
         return '';
     }
-    $arts = newspro_cover_articles($count);
+    $arts = lightning_cover_articles($count);
     if (empty($arts)) {
         return '';
     }
     $items = '';
     $i = 0;
     foreach ($arts as $a) {
-        $img = newspro_thumb($a, 1200, 675);
+        $img = lightning_thumb($a, 1200, 675);
         if ($img === '') {
             continue;
         }
         $i++;
-        $items .= '<a class="np-slide' . ($i === 1 ? ' is-active' : '') . '" href="' . newspro_esc($a->Url) . '"'
-            . ' style="background-image:url(' . newspro_esc($img) . ')">'
+        $items .= '<a class="np-slide' . ($i === 1 ? ' is-active' : '') . '" href="' . lightning_esc($a->Url) . '"'
+            . ' style="background-image:url(' . lightning_esc($img) . ')">'
             . '<span class="np-slide-shade"></span>'
             . '<span class="np-slide-body">'
-            . (newspro_cat_name($a) !== '' ? '<span class="np-slide-tag">' . newspro_esc(newspro_cat_name($a)) . '</span>' : '')
-            . '<span class="np-slide-title">' . newspro_esc($a->Title) . '</span>'
-            . '<span class="np-slide-meta">' . newspro_date($a) . ' · 阅读 ' . (int) $a->ViewNums . '</span>'
+            . (lightning_cat_name($a) !== '' ? '<span class="np-slide-tag">' . lightning_esc(lightning_cat_name($a)) . '</span>' : '')
+            . '<span class="np-slide-title">' . lightning_esc($a->Title) . '</span>'
+            . '<span class="np-slide-meta">' . lightning_date($a) . ' · 阅读 ' . (int) $a->ViewNums . '</span>'
             . '</span></a>';
     }
     if ($i === 0) {
         return '';
     }
-    return '<div class="np-slider" data-slider data-interval="' . (int) newspro_get('slider_interval') . '">' . $items . '</div>';
+    return '<div class="np-slider" data-slider data-interval="' . (int) lightning_get('slider_interval') . '">' . $items . '</div>';
 }
 
 /** 热点推荐：1 条主推 + N 条紧凑列表 */
-function newspro_hot_html()
+function lightning_hot_html()
 {
     global $zbp;
-    if (!np_on('show_hot')) {
+    if (!lightning_on('show_hot')) {
         return '';
     }
-    $n = (int) newspro_get('hot_count');
+    $n = (int) lightning_get('hot_count');
     if ($n <= 0) {
         $n = 8;
     }
     // 后台指定了列表文章：按填写顺序输出，填几条显示几条（最多 20），留空则自动取热门
     $custom = array();
-    foreach (preg_split('/\r\n|\r|\n/', (string) newspro_get('hot_list_urls')) as $line) {
+    foreach (preg_split('/\r\n|\r|\n/', (string) lightning_get('hot_list_urls')) as $line) {
         $line = trim($line);
         if ($line === '') {
             continue;
         }
-        $one = newspro_article_by_url($line);
+        $one = lightning_article_by_url($line);
         if ($one) {
             $custom[] = $one;
         }
@@ -613,15 +683,15 @@ function newspro_hot_html()
     }
     $lead = null;
     // 顶部主推：后台填了文章网址就用它，否则取阅读最高的第一篇
-    $lead_url = trim((string) newspro_get('hot_lead_url'));
+    $lead_url = trim((string) lightning_get('hot_lead_url'));
     if ($lead_url === '') {
-        $legacy = trim((string) newspro_get('hot_lead_id'));
+        $legacy = trim((string) lightning_get('hot_lead_id'));
         if ($legacy !== '' && (int) $legacy > 0) {
             $lead_url = (string) (int) $legacy;
         }
     }
-    if ($lead_url !== '' && np_on('hot_lead')) {
-        $found = newspro_article_by_url($lead_url);
+    if ($lead_url !== '' && lightning_on('hot_lead')) {
+        $found = lightning_article_by_url($lead_url);
         if ($found) {
             $lead = $found;
             $rest = array();
@@ -654,41 +724,41 @@ function newspro_hot_html()
             $arts = $custom ? $rest : array_slice($rest, 0, $n);
         }
     }
-    if ($lead === null && np_on('hot_lead')) {
+    if ($lead === null && lightning_on('hot_lead')) {
         $lead = array_shift($arts);
     }
 
     $rows = '';
     foreach ($arts as $a) {
-        $rows .= '<li><a href="' . newspro_esc($a->Url) . '">'
-            . (newspro_cat_name($a) !== '' ? '<em class="np-tag">' . newspro_esc(newspro_cat_name($a)) . '</em>' : '')
-            . '<span class="np-hot-t">' . newspro_esc($a->Title) . '</span>'
-            . '<span class="np-hot-d">' . (np_on('date_block') ? newspro_dateblock($a, 'c') : newspro_date($a)) . '</span></a></li>';
+        $rows .= '<li><a href="' . lightning_esc($a->Url) . '">'
+            . (lightning_cat_name($a) !== '' ? '<em class="np-tag">' . lightning_esc(lightning_cat_name($a)) . '</em>' : '')
+            . '<span class="np-hot-t">' . lightning_esc($a->Title) . '</span>'
+            . '<span class="np-hot-d">' . (lightning_on('date_block') ? lightning_dateblock($a, 'c') : lightning_date($a)) . '</span></a></li>';
     }
 
     $lead_html = '';
     if ($lead) {
-        $lead_html = '<a class="np-hot-lead" href="' . newspro_esc($lead->Url) . '">'
-            . '<h3 class="np-lead-title">' . newspro_esc($lead->Title) . '</h3>'
-            . '<p class="np-lead-desc">' . newspro_esc($lead->Intro) . '</p>'
-            . '<span class="np-lead-meta">' . (newspro_cat_name($lead) !== '' ? newspro_esc(newspro_cat_name($lead)) . ' · ' : '') . newspro_date($lead) . '</span>'
+        $lead_html = '<a class="np-hot-lead" href="' . lightning_esc($lead->Url) . '">'
+            . '<h3 class="np-lead-title">' . lightning_esc($lead->Title) . '</h3>'
+            . '<p class="np-lead-desc">' . lightning_esc($lead->Intro) . '</p>'
+            . '<span class="np-lead-meta">' . (lightning_cat_name($lead) !== '' ? lightning_esc(lightning_cat_name($lead)) . ' · ' : '') . lightning_date($lead) . '</span>'
             . '</a>';
     }
 
-    $np_hot_t = trim((string) newspro_get('hot_title'));
+    $np_hot_t = trim((string) lightning_get('hot_title'));
     if ($np_hot_t === '') {
         $np_hot_t = '热点推荐';
     }
 
     return '<section class="np-hot">'
-        . '<header class="np-block-head"><h2 class="np-block-title">' . newspro_esc($np_hot_t) . '</h2><span class="np-block-sub">HOT</span></header>'
+        . '<header class="np-block-head"><h2 class="np-block-title">' . lightning_esc($np_hot_t) . '</h2><span class="np-block-sub">HOT</span></header>'
         . $lead_html
         . ($rows !== '' ? '<ul class="np-hot-list">' . $rows . '</ul>' : '')
         . '</section>';
 }
 
 /** 无配图时的备用封面（img/fallback-1..6.webp，按文章 ID 轮换） */
-function newspro_fallback_img($article)
+function lightning_fallback_img($article)
 {
     global $zbp;
     $n = 6;
@@ -698,42 +768,120 @@ function newspro_fallback_img($article)
 }
 
 /** 单张卡片 */
-function newspro_card_html($article, $tag = false)
+/**
+ * 大卡自定义：lead_custom 每行「区块|文章ID|封面|标题|链接」
+ * 区块：home = 首页「最新更新」；c数字 = 该栏目（首页区块与栏目页共用）
+ */
+function lightning_lead_map()
 {
-    $img = newspro_thumb($article, 480, 300);
+    static $map = null;
+    if ($map !== null) {
+        return $map;
+    }
+    $map = array();
+    $raw = trim((string) lightning_get('lead_custom'));
+    if ($raw === '') {
+        return $map;
+    }
+    foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
+        $line = trim($line);
+        if ($line === '') {
+            continue;
+        }
+        $p = array_pad(explode('|', $line), 5, '');
+        $zone = trim($p[0]);
+        if ($zone === '') {
+            continue;
+        }
+        $map[$zone] = array(
+            'aid' => (int) $p[1],
+            'cover' => trim($p[2]),
+            'title' => trim($p[3]),
+            'url' => trim($p[4]),
+        );
+    }
+    return $map;
+}
+
+/** 取某个区块的大卡自定义（没有返回 null） */
+function lightning_lead_ov($zone)
+{
+    $map = lightning_lead_map();
+    return isset($map[$zone]) ? $map[$zone] : null;
+}
+
+/** 封面地址：站内绝对路径原样用，其余按主题目录拼 */
+function lightning_lead_media($p)
+{
+    global $zbp;
+    $p = trim((string) $p);
+    if ($p === '') {
+        return '';
+    }
+    if (preg_match('#^(https?:)?//#i', $p) || $p[0] === '/') {
+        return $p;
+    }
+    return $zbp->host . 'zb_users/theme/' . $zbp->theme . '/' . ltrim($p, '/');
+}
+
+function lightning_card_html($article, $tag = false, $ctx = 'index', $lead = false, $ov = null)
+{
+    global $zbp;
+    if (is_array($ov)) {
+        $ov_aid = (int) $ov['aid'];
+        if ($ov_aid > 0) {
+            $ov_art = $zbp->GetPostByID($ov_aid);
+            if ($ov_art && (int) $ov_art->ID > 0) {
+                $article = $ov_art;
+            }
+        }
+    }
+    $img = lightning_thumb($article, 480, 300);
     if ($img === '') {
-        $img = newspro_fallback_img($article);
+        $img = lightning_fallback_img($article);
     }
     $raw_title = (string) $article->Title;
+    $np_url = (string) $article->Url;
+    if (is_array($ov)) {
+        if (trim((string) $ov['cover']) !== '') {
+            $img = lightning_lead_media($ov['cover']);
+        }
+        if (trim((string) $ov['title']) !== '') {
+            $raw_title = trim((string) $ov['title']);
+        }
+        if (trim((string) $ov['url']) !== '') {
+            $np_url = trim((string) $ov['url']);
+        }
+    }
     if (stripos($raw_title, '<strong>') !== false) {
-        $title_html = newspro_esc(strip_tags($raw_title, '<strong>'));
+        $title_html = lightning_esc(strip_tags($raw_title, '<strong>'));
         $title_html = str_replace(array('&lt;strong&gt;', '&lt;/strong&gt;'), array('<strong class="np-kw">', '</strong>'), $title_html);
     } else {
-        $title_html = newspro_esc($raw_title);
+        $title_html = lightning_esc($raw_title);
     }
     $img_dim = '';
-    $wh = newspro_img_wh($img);
+    $wh = lightning_img_wh($img);
     if ($wh) {
         $img_dim = ' width="' . $wh[0] . '" height="' . $wh[1] . '"';
     }
-    $thumb = '<span class="np-card-thumb"><img src="' . newspro_esc($img) . '" alt="' . newspro_esc(strip_tags($raw_title)) . '" loading="lazy" decoding="async"' . $img_dim . ' />'
-        . ($tag && np_on('card_show_cat') && newspro_cat_name($article) !== '' ? '<span class="np-card-tag">' . newspro_esc(newspro_cat_name($article)) . '</span>' : '')
+    $thumb = '<span class="np-card-thumb"><img src="' . lightning_esc($img) . '" alt="' . lightning_esc(strip_tags($raw_title)) . '" loading="lazy" decoding="async"' . $img_dim . ' />'
+        . ($tag && lightning_on('card_show_cat') && lightning_cat_name($article) !== '' ? '<span class="np-card-tag">' . lightning_esc(lightning_cat_name($article)) . '</span>' : '')
         . '</span>';
 
     $meta = '';
-    if (!$tag && np_on('card_show_cat') && newspro_cat_name($article) !== '') {
-        $meta .= '<em class="np-card-cat">' . newspro_esc(newspro_cat_name($article)) . '</em>';
+    if (!$tag && lightning_on('card_show_cat') && lightning_cat_name($article) !== '') {
+        $meta .= '<em class="np-card-cat">' . lightning_esc(lightning_cat_name($article)) . '</em>';
     }
-    if (np_on('card_show_date')) {
-        $meta .= '<time>' . newspro_date($article) . '</time>';
+    if (lightning_on('card_show_date')) {
+        $meta .= '<time>' . lightning_date($article) . '</time>';
     }
-    if (np_on('card_show_views')) {
+    if (lightning_on('card_show_views')) {
         $meta .= '<em class="np-card-views">阅读 ' . (int) $article->ViewNums . '</em>';
     }
 
     $intro = '';
-    if (np_on('card_show_intro')) {
-        $len = (int) newspro_get('card_excerpt_len');
+    if (lightning_on('card_show_intro')) {
+        $len = (int) lightning_get('card_excerpt_len');
         if ($len <= 0) {
             $len = 60;
         }
@@ -749,14 +897,14 @@ function newspro_card_html($article, $tag = false)
             $txt = substr($txt, 0, $len);
         }
         if ($txt !== '' && $txt !== $full) {
-            $txt = rtrim($txt, " \t\n\r\x0B,，、;；:：。.") . '…';
+            $txt = preg_replace('/[\s,，、;；:：。.]+$/u', '', $txt) . '…';
         }
         if ($txt !== '') {
-            $intro = '<span class="np-card-intro">' . newspro_esc($txt) . '</span>';
+            $intro = '<span class="np-card-intro">' . lightning_esc($txt) . '</span>';
         }
     }
 
-    return '<article class="np-card"><a class="np-card-link" href="' . newspro_esc($article->Url) . '">'
+    return '<article class="np-card' . ($lead ? ' np-card-lead' : '') . '"><a class="np-card-link" href="' . lightning_esc($np_url) . '">'
         . $thumb
         . '<span class="np-card-body"><span class="np-card-title">' . $title_html . '</span>'
         . $intro
@@ -765,17 +913,17 @@ function newspro_card_html($article, $tag = false)
 }
 
 /** 首页：分类栏目（后台可自由指定分类、顺序与自定义标题；留空按顶级分类自动取） */
-function newspro_cat_sections_html()
+function lightning_cat_sections_html()
 {
     global $zbp;
-    if (!np_on('show_cats')) {
+    if (!lightning_on('show_cats')) {
         return '';
     }
-    $num = (int) newspro_get('cat_section_num');
+    $num = (int) lightning_get('cat_section_num');
     if ($num <= 0) {
         $num = 4;
     }
-    $raw = trim((string) newspro_get('cat_list'));
+    $raw = trim((string) lightning_get('cat_list'));
     $rows = array();
     if ($raw === '-') {
         return '';
@@ -795,7 +943,7 @@ function newspro_cat_sections_html()
         }
     }
     if (empty($rows)) {
-        $max = (int) newspro_get('cat_sections');
+        $max = (int) lightning_get('cat_sections');
         if ($max <= 0) {
             $max = 4;
         }
@@ -812,6 +960,9 @@ function newspro_cat_sections_html()
         }
     }
 
+    // 栏目区块的首篇放大由独立开关 lead_sections 控制，与「最新更新」互不影响
+    $np_lead_on = lightning_on('lead_sections');
+    $np_cnt = lightning_fill_count($num, $np_lead_on);
     $html = '';
     foreach ($rows as $r) {
         $cid = (int) $r['id'];
@@ -819,20 +970,22 @@ function newspro_cat_sections_html()
             continue;
         }
         $cate = $zbp->categorys[$cid];
-        $arts = $zbp->GetArticleList('*', array(array('=', 'log_CateID', $cid)), array('log_PostTime' => 'DESC'), $num, null);
+        $arts = $zbp->GetArticleList('*', array(array('=', 'log_CateID', $cid)), array('log_PostTime' => 'DESC'), $np_cnt, null);
         if (empty($arts)) {
             continue;
         }
         $cards = '';
+        $np_i = 0;
         foreach ($arts as $a) {
-            $cards .= newspro_card_html($a, true);
+            $cards .= lightning_card_html($a, true, 'index', $np_lead_on && $np_i === 0, ($np_lead_on && $np_i === 0) ? lightning_lead_ov('c' . $cid) : null);
+            $np_i++;
         }
         $title = $r['title'] !== '' ? $r['title'] : $cate->Name;
         $html .= '<section class="np-sec">'
             . '<header class="np-block-head">'
-            . '<h2 class="np-block-title"><a href="' . newspro_esc($cate->Url) . '">' . newspro_esc($title) . '</a></h2>'
+            . '<h2 class="np-block-title"><a href="' . lightning_esc($cate->Url) . '">' . lightning_esc($title) . '</a></h2>'
             . '<span class="np-block-sub">' . (int) $cate->Count . ' 篇</span>'
-            . '<a class="np-block-more" href="' . newspro_esc($cate->Url) . '">查看更多 ›</a>'
+            . '<a class="np-block-more np-more-or" href="' . lightning_esc($cate->Url) . '">MORE<i class="np-more-arw" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12" focusable="false"><path d="M2.5 8h10M8.8 4.2 12.6 8l-3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></i></a>'
             . '</header>'
             . '<div class="np-grid np-grid-4">' . $cards . '</div>'
             . '</section>';
@@ -840,14 +993,44 @@ function newspro_cat_sections_html()
     return $html;
 }
 
+/** 榜单单列：首页三栏与文章页右栏共用 */
+function lightning_rank_col($title, $sub, $items, $mode, $db = null, $show_view = true)
+{
+    if ($db === null) {
+        $db = lightning_on('date_block');
+    }
+    $rows = '';
+    $i = 0;
+    foreach ($items as $a) {
+        $i++;
+        $no = '<span class="np-rank-no' . ($i <= 3 ? ' is-top' : '') . '">' . $i . '</span>';
+        $link = '<a href="' . lightning_esc($a->Url) . '">' . lightning_esc($a->Title) . '</a>';
+        $vw = (int) $a->ViewNums;
+        $vs = $vw >= 10000 ? (round($vw / 10000, 1) . '万') : (string) $vw;
+        if ($db) {
+            // 2.0.8：热门阅读也带日期块；阅读数做成和日期块同一套的小方块，数字下面写「阅」
+            $vw_html = ($mode === 'hot' && $show_view)
+                ? '<span class="np-db np-db-a np-db-vw" title="阅读 ' . $vw . '"><b>' . $vs . '</b><em>阅</em></span>'
+                : '';
+            $rows .= '<li class="has-db">' . $no . $link
+                . lightning_dateblock($a, 'a') . $vw_html . '</li>';
+        } else {
+            $rows .= '<li>' . $no . $link
+                . '<span class="np-rank-tip">' . ($mode === 'hot' ? $vs : lightning_date($a)) . '</span></li>';
+        }
+    }
+    return '<div class="np-rank-col"><header class="np-block-head"><h2 class="np-block-title">' . $title . '</h2>'
+        . '<span class="np-block-sub">' . $sub . '</span></header><ol class="np-rank-list">' . $rows . '</ol></div>';
+}
+
 /** 榜单：热门阅读 / 最新发布 / 栏目总览 */
-function newspro_rank_html()
+function lightning_rank_html()
 {
     global $zbp;
-    if (!np_on('show_ranks')) {
+    if (!lightning_on('show_ranks')) {
         return '';
     }
-    $n = (int) newspro_get('rank_count');
+    $n = (int) lightning_get('rank_count');
     if ($n <= 0) {
         $n = 10;
     }
@@ -855,30 +1038,7 @@ function newspro_rank_html()
     $hot = $zbp->GetArticleList('*', null, array('log_ViewNums' => 'DESC'), $n, null);
     $new = $zbp->GetArticleList('*', null, array('log_PostTime' => 'DESC'), $n, null);
 
-    $col = function ($title, $sub, $items, $mode) {
-        $rows = '';
-        $i = 0;
-        foreach ($items as $a) {
-            $i++;
-            $no = '<span class="np-rank-no' . ($i <= 3 ? ' is-top' : '') . '">' . $i . '</span>';
-            $link = '<a href="' . newspro_esc($a->Url) . '">' . newspro_esc($a->Title) . '</a>';
-            $vw = (int) $a->ViewNums;
-            $vs = $vw >= 10000 ? (round($vw / 10000, 1) . '万') : (string) $vw;
-            if (np_on('date_block')) {
-                // 2.0.8：热门阅读也带日期块；阅读数做成和日期块同一套的小方块，数字下面写「阅」
-                $vw_html = $mode === 'hot'
-                    ? '<span class="np-db np-db-a np-db-vw" title="阅读 ' . $vw . '"><b>' . $vs . '</b><em>阅</em></span>'
-                    : '';
-                $rows .= '<li class="has-db">' . $no . $link
-                    . newspro_dateblock($a, 'a') . $vw_html . '</li>';
-            } else {
-                $rows .= '<li>' . $no . $link
-                    . '<span class="np-rank-tip">' . ($mode === 'hot' ? $vs : newspro_date($a)) . '</span></li>';
-            }
-        }
-        return '<div class="np-rank-col"><header class="np-block-head"><h2 class="np-block-title">' . $title . '</h2>'
-            . '<span class="np-block-sub">' . $sub . '</span></header><ol class="np-rank-list">' . $rows . '</ol></div>';
-    };
+    $col = 'lightning_rank_col';
 
     $cate_rows = '';
     $ci = 0;
@@ -890,7 +1050,7 @@ function newspro_rank_html()
         $cnt = (int) $cate->Count;
         $cnt_s = $cnt >= 10000 ? (round($cnt / 10000, 1) . '万') : (string) $cnt;
         $cate_rows .= '<li class="has-db"><span class="np-rank-no' . ($ci <= 3 ? ' is-top' : '') . '">' . $ci . '</span>'
-            . '<a href="' . newspro_esc($cate->Url) . '">' . newspro_esc($cate->Name) . '</a>'
+            . '<a href="' . lightning_esc($cate->Url) . '">' . lightning_esc($cate->Name) . '</a>'
             . '<span class="np-db np-db-a np-db-vw" title="' . $cnt . ' 条"><b>' . $cnt_s . '</b><em>条</em></span></li>';
         if ($ci >= $n) {
             break;
@@ -898,11 +1058,30 @@ function newspro_rank_html()
     }
 
     return '<section class="np-ranks">'
-        . $col('热门阅读', 'VIEWS', $hot, 'hot')
+        . $col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
         . $col('最新发布', 'NEW', $new, 'new')
         . '<div class="np-rank-col"><header class="np-block-head"><h2 class="np-block-title">栏目总览</h2>'
         . '<span class="np-block-sub">CHANNEL</span></header><ol class="np-rank-list">' . $cate_rows . '</ol></div>'
         . '</section>';
+}
+
+/** 文章页右栏：热门阅读 + 最新发布（上下两栏；条数默认 6，与首页排行榜同款日期/阅读块） */
+function lightning_rank_side_html($n = 6)
+{
+    global $zbp;
+    if (!lightning_on('show_ranks') || !lightning_on('art_aside')) {
+        return '';
+    }
+    if ($n <= 0) {
+        $n = 6;
+    }
+    $n = (int) $n;
+    $hot = $zbp->GetArticleList('*', null, array('log_ViewNums' => 'DESC'), $n, null);
+    $new = $zbp->GetArticleList('*', null, array('log_PostTime' => 'DESC'), $n, null);
+    return '<aside class="np-art-rank"><div class="np-rank-side">'
+        . lightning_rank_col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
+        . lightning_rank_col('最新发布', 'NEW', $new, 'new')
+        . '</div></aside>';
 }
 
 /**
@@ -910,9 +1089,9 @@ function newspro_rank_html()
  * 默认不显示图标，需要时可在后台开启，并可指定图标接口；
  * 接口留空则直连对方站点，加载失败时按设置回退成「域名首字母」彩色方块，避免红叉。
  */
-function newspro_favicon_html($url)
+function lightning_favicon_html($url)
 {
-    if (!np_on('friend_icon')) {
+    if (!lightning_on('friend_icon')) {
         return '';
     }
     $host = strtolower((string) parse_url(trim((string) $url), PHP_URL_HOST));
@@ -927,13 +1106,13 @@ function newspro_favicon_html($url)
     $palette = array('#ff6a00', '#2f6fed', '#12a594', '#7c5cff', '#e8447a', '#d99a00');
     $color = $palette[abs((int) crc32($host)) % 6];
     $letter = strtoupper(function_exists('mb_substr') ? mb_substr($host, 0, 1, 'UTF-8') : substr($host, 0, 1));
-    $keep_letter = newspro_get('friend_icon_fb') !== 'none';
+    $keep_letter = lightning_get('friend_icon_fb') !== 'none';
 
     $html = '<span class="np-flink-ic" style="--np-ic:' . $color . '">';
     if ($keep_letter) {
-        $html .= '<i>' . newspro_esc($letter) . '</i>';
+        $html .= '<i>' . lightning_esc($letter) . '</i>';
     }
-    $api = trim((string) newspro_get('friend_icon_api'));
+    $api = trim((string) lightning_get('friend_icon_api'));
     $src = '';
     if ($api !== '') {
         $src = str_replace(array('{host}', '{domain}'), rawurlencode($host), $api);
@@ -941,16 +1120,16 @@ function newspro_favicon_html($url)
         $src = 'https://' . $host . '/favicon.ico';
     }
     $onerr = $keep_letter ? "this.remove()" : "this.parentNode.remove()";
-    $html .= '<img src="' . newspro_esc($src) . '" alt="" width="16" height="16" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="' . $onerr . '">';
+    $html .= '<img src="' . lightning_esc($src) . '" alt="" width="16" height="16" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="' . $onerr . '">';
     $html .= '</span>';
 
     return $html;
 }
 
 /** 友情链接：每行「名称|链接」 */
-function newspro_friend_html()
+function lightning_friend_html()
 {
-    $raw = trim((string) newspro_get('friend_links'));
+    $raw = trim((string) lightning_get('friend_links'));
     if ($raw === '') {
         return '';
     }
@@ -964,21 +1143,21 @@ function newspro_friend_html()
         if (strpos($line, '|') !== false) {
             list($name, $url) = array_pad(explode('|', $line, 2), 2, '');
             $u = trim($url);
-            $items .= '<a class="np-flink" href="' . newspro_esc($u) . '" target="_blank" rel="nofollow noopener">'
-                . newspro_favicon_html($u) . '<span class="np-flink-n">' . newspro_esc(trim($name)) . '</span></a>';
+            $items .= '<a class="np-flink" href="' . lightning_esc($u) . '" target="_blank" rel="nofollow noopener">'
+                . lightning_favicon_html($u) . '<span class="np-flink-n">' . lightning_esc(trim($name)) . '</span></a>';
         } else {
-            $items .= '<span class="np-flink">' . newspro_esc($line) . '</span>';
+            $items .= '<span class="np-flink">' . lightning_esc($line) . '</span>';
         }
     }
     if ($items === '') {
         return '';
     }
-    return '<section class="np-friends"><header class="np-block-head"><h2 class="np-block-title">' . newspro_esc(newspro_get('friend_title')) . '</h2></header>'
+    return '<section class="np-friends"><header class="np-block-head"><h2 class="np-block-title">' . lightning_esc(lightning_get('friend_title')) . '</h2></header>'
         . '<div class="np-flinks">' . $items . '</div></section>';
 }
 
 /** 三个固定单页：标题 => 别名 */
-function np_footer_page_defs()
+function lightning_footer_page_defs()
 {
     return array(
         '关于我们' => 'about',
@@ -988,7 +1167,7 @@ function np_footer_page_defs()
 }
 
 /** 按别名或标题查找已发布的单页，找不到返回 null */
-function np_footer_find_page($alias, $title)
+function lightning_footer_find_page($alias, $title)
 {
     global $zbp;
     foreach ($zbp->GetPageList() as $pg) {
@@ -1006,10 +1185,10 @@ function np_footer_find_page($alias, $title)
 }
 
 /** 信息单页：给正文 h2 加锚点，并返回目录数组 */
-function np_pageinfo_prepare($content)
+function lightning_pageinfo_prepare($content)
 {
     $toc = array();
-    $html = preg_replace_callback('#<h2([^>]*)>(.*?)</h2>#is', function ($m) use (&$toc) {
+    $html = preg_replace_callback('#<h2([^>]*)>([^<]*(?:<(?!/h2>)[^<]*)*)</h2>#is', function ($m) use (&$toc) {
         $text = trim(strip_tags($m[2]));
         if ($text === '') {
             return $m[0];
@@ -1025,7 +1204,7 @@ function np_pageinfo_prepare($content)
 
     $sections = array();
     $lead = '';
-    if (preg_match_all('#<h2([^>]*\bid="sec-\d+"[^>]*)>(.*?)</h2>#is', $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
+    if (preg_match_all('#<h2([^>]*\bid="sec-\d+"[^>]*)>([^<]*(?:<(?!/h2>)[^<]*)*)</h2>#is', $html, $m, PREG_SET_ORDER | PREG_OFFSET_CAPTURE)) {
         $lead = trim(substr($html, 0, $m[0][0][1]));
         $n = count($m);
         for ($i = 0; $i < $n; $i++) {
@@ -1045,16 +1224,16 @@ function np_pageinfo_prepare($content)
 }
 
 /** 三页首次创建时的默认正文（之后在后台「页面管理」里改；不写站名，统一用「我们 / 本站」） */
-function np_footer_page_seed($title)
+function lightning_footer_page_seed($title)
 {
     global $zbp;
-    $contact = trim((string) newspro_get('foot_contact'));
+    $contact = trim((string) lightning_get('foot_contact'));
     $contact_line = $contact === '' ? '邮箱：请在此处填写联系邮箱' : $contact;
-    $gb = np_site_host() . '2.html';
+    $gb = lightning_site_host() . '2.html';
     foreach ($zbp->GetPageList() as $pg) {
         if ((string) $pg->Template === 'guestbook') { $gb = $pg->Url; break; }
     }
-    $contact_pg = np_footer_find_page('contact', '联系我们');
+    $contact_pg = lightning_footer_find_page('contact', '联系我们');
     $contact_url = $contact_pg ? $contact_pg->Url : '#';
     switch ($title) {
         case '关于我们':
@@ -1066,11 +1245,11 @@ function np_footer_page_seed($title)
                 . '<li>按栏目做聚合与归档，让同一主题的内容能一次看全；</li>'
                 . '<li>维护标签体系，支持按标签、按栏目、按时间检索。</li></ul>'
                 . '<h2>内容说明</h2>'
-                . '<p>站内部分内容来自公开渠道，版权归原作者所有。若你是权利人且不希望内容被展示，可通过<a href="' . newspro_esc($contact_url) . '">「联系我们」</a>告知，我们会尽快处理。</p>';
+                . '<p>站内部分内容来自公开渠道，版权归原作者所有。若你是权利人且不希望内容被展示，可通过<a href="' . lightning_esc($contact_url) . '">「联系我们」</a>告知，我们会尽快处理。</p>';
         case '联系我们':
             return '<h2>联系渠道</h2>'
-                . '<ul><li><strong>联系方式</strong>' . newspro_esc($contact_line) . '</li>'
-                . '<li><strong>留言本</strong>有想法、有纠错，直接<a href="' . newspro_esc($gb) . '">在留言页说</a>，看到都会回</li>'
+                . '<ul><li><strong>联系方式</strong>' . lightning_esc($contact_line) . '</li>'
+                . '<li><strong>留言本</strong>有想法、有纠错，直接<a href="' . lightning_esc($gb) . '">在留言页说</a>，看到都会回</li>'
                 . '<li><strong>版权与下架</strong>请附具体链接与权利证明，便于快速核实</li></ul>'
                 . '<h2>回复时间</h2>'
                 . '<p>一般 1~3 个工作日内回复。涉及版权下架请求，会在核实后立即删除或调整相关内容，并回信说明处理结果。</p>';
@@ -1086,19 +1265,19 @@ function np_footer_page_seed($title)
                 . '<h2>责任限制</h2>'
                 . '<p>因使用或无法使用本站内容产生的任何直接或间接损失，本站不承担责任。继续浏览即视为接受本声明。</p>';
     }
-    return '<p>' . newspro_esc($title) . '</p>';
+    return '<p>' . lightning_esc($title) . '</p>';
 }
 
 /** 页脚链接行：仅后台自定义链接（关于我们 / 联系我们 / 免责声明 / 网站地图 …），不再混入友情链接 */
-function np_footer_links_html()
+function lightning_footer_links_html()
 {
     $rows = array();
-    $raw = trim((string) newspro_get('footer_links'));
+    $raw = trim((string) lightning_get('footer_links'));
     if ($raw === '-') {
         $raw = '';
     }
     if ($raw === '') {
-        $raw = '网站地图|' . np_site_host() . 'sitemap.xml';
+        $raw = '网站地图|' . lightning_site_host() . 'sitemap.xml';
     }
     $manual = array();
     foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
@@ -1114,18 +1293,18 @@ function np_footer_links_html()
             continue;
         }
         if ($url === '') {
-            $rows[] = '<span class="np-flink">' . newspro_esc($name) . '</span>';
+            $rows[] = '<span class="np-flink">' . lightning_esc($name) . '</span>';
         } else {
-            $rows[] = '<a class="np-flink" href="' . newspro_esc($url) . '">' . newspro_esc($name) . '</a>';
+            $rows[] = '<a class="np-flink" href="' . lightning_esc($url) . '">' . lightning_esc($name) . '</a>';
         }
     }
     return implode('<span class="np-fl-sep">|</span>', $rows);
 }
 
 /** 页脚声明段落（每行一段） */
-function np_footer_notice_html()
+function lightning_footer_notice_html()
 {
-    $raw = trim((string) newspro_get('footer_notice'));
+    $raw = trim((string) lightning_get('footer_notice'));
     if ($raw === '') {
         return '';
     }
@@ -1133,27 +1312,45 @@ function np_footer_notice_html()
     foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
         $line = trim($line);
         if ($line !== '') {
-            $out .= '<p>' . newspro_esc($line) . '</p>';
+            $out .= '<p>' . lightning_esc($line) . '</p>';
         }
     }
     return $out;
 }
 
-/** 列表分页：每页文章数 + 页码按钮个数（后台可控） */
-function newspro_viewlist_core(&$type, &$page, &$category, &$author, &$datetime, &$tag, &$w, &$pagebar)
+/**
+ * 篇数对齐：4 列网格里，大卡占 2 列 × 2 行（等于 4 格）
+ * 无大卡时把篇数补到 4 的倍数，有大卡时补到 4 的倍数 + 1
+ * 这样不管开不开大卡，最后一行都是满的，不用手动改数字
+ */
+function lightning_fill_count($num, $lead = false)
+{
+    $num = (int) $num;
+    if ($num < 1) {
+        return $num;
+    }
+    $r = $num % 4;
+    if ($lead) {
+        return $r === 1 ? $num : $num + ((1 - $r + 4) % 4);
+    }
+    return $r === 0 ? $num : $num + (4 - $r);
+}
+
+/** 列表分页：每页文章数 + 页码按钮个数（后台可控） */function lightning_viewlist_core(&$type, &$page, &$category, &$author, &$datetime, &$tag, &$w, &$pagebar)
 {
     if (!is_object($pagebar)) {
         return;
     }
     if ($type === 'index') {
-        $per = (int) newspro_get('home_count');
-        $pager = (int) newspro_get('home_pager');
+        $per = (int) lightning_get('home_count');
+        $pager = (int) lightning_get('home_pager');
     } else {
-        $per = (int) newspro_get('cate_count');
-        $pager = (int) newspro_get('cate_pager');
+        $per = (int) lightning_get('cate_count');
+        $pager = (int) lightning_get('cate_pager');
     }
     if ($per > 0) {
-        $pagebar->PageCount = $per;
+        $np_lead_per = ($type === 'index') ? lightning_on('lead_index') : lightning_on('lead_list');
+        $pagebar->PageCount = lightning_fill_count($per, $np_lead_per);
     }
     if ($pager > 2) {
         $pagebar->PageBarCount = $pager;
@@ -1161,13 +1358,13 @@ function newspro_viewlist_core(&$type, &$page, &$category, &$author, &$datetime,
 }
 
 /** 缩略图 URL（已转义，可直接写给模板） */
-function newspro_thumb_url($article, $w = 480, $h = 300)
+function lightning_thumb_url($article, $w = 480, $h = 300)
 {
-    return newspro_esc(newspro_thumb($article, $w, $h));
+    return lightning_esc(lightning_thumb($article, $w, $h));
 }
 
 /** 按后台指定的文章 ID 列表取文章（顺序与填写一致，跳过无效 ID） */
-function newspro_articles_by_ids($raw, $limit = 0)
+function lightning_articles_by_ids($raw, $limit = 0)
 {
     global $zbp;
     $ids = array();
@@ -1194,7 +1391,7 @@ function newspro_articles_by_ids($raw, $limit = 0)
 }
 
 /** 用文章网址（或纯 ID）反查到文章对象；识别 /post/5356.html、?id=5356、别名网址三种形式 */
-function newspro_article_by_url($url)
+function lightning_article_by_url($url)
 {
     global $zbp;
     $url = trim((string) $url);
@@ -1248,22 +1445,22 @@ function newspro_article_by_url($url)
 }
 
 /** 头图下方两条小图文（后台可填网址，可追加「网址|图片」自定封面，留空取最新带封面的文章） */
-function newspro_sub_html()
+function lightning_sub_html()
 {
-    if (!np_on('show_sub')) {
+    if (!lightning_on('show_sub')) {
         return '';
     }
     $picked = array();
-    foreach (preg_split('/\r\n|\r|\n/', (string) newspro_get('sub_urls')) as $line) {
+    foreach (preg_split('/\r\n|\r|\n/', (string) lightning_get('sub_urls')) as $line) {
         $img = '';
         if (strpos($line, '|') !== false) {
             // 一行两条信息：网址|图片地址
             $kv = explode('|', $line, 2);
             $line = $kv[0];
-            $img = newspro_sub_img_url(trim($kv[1]));
+            $img = lightning_sub_img_url(trim($kv[1]));
         }
         // 先按文章找，找不到再按独立页面找（信息单页也能填进来）
-        $a = newspro_pick_by_url($line);
+        $a = lightning_pick_by_url($line);
         if ($a) {
             $picked[] = array($a, $img);
         }
@@ -1272,12 +1469,12 @@ function newspro_sub_html()
         }
     }
     if (empty($picked)) {
-        foreach (newspro_articles_by_ids(newspro_get('sub_ids'), 2) as $one) {
+        foreach (lightning_articles_by_ids(lightning_get('sub_ids'), 2) as $one) {
             $picked[] = array($one, '');
         }
     }
     if (empty($picked)) {
-        foreach (newspro_cover_articles(2, null, (int) newspro_get('slider_count')) as $one) {
+        foreach (lightning_cover_articles(2, null, (int) lightning_get('slider_count')) as $one) {
             $picked[] = array($one, '');
         }
     }
@@ -1292,18 +1489,18 @@ function newspro_sub_html()
             break;
         }
         $a = $it[0];
-        $img = $it[1] !== '' ? $it[1] : newspro_thumb($a, 360, 220);
+        $img = $it[1] !== '' ? $it[1] : lightning_thumb($a, 360, 220);
         if ($img === '') {
-            $img = newspro_fallback_img($a);
+            $img = lightning_fallback_img($a);
         }
         // 独立页面没有分类，标签位直接不输出，避免留一个空胶囊
-        $cat = newspro_cat_name($a);
-        $tag = $cat !== '' ? '<em class="np-tag">' . newspro_esc($cat) . '</em>' : '';
-        $out .= '<a class="np-sub" href="' . newspro_esc($a->Url) . '">'
-            . '<span class="np-sub-img"><img src="' . newspro_esc($img) . '" alt="' . newspro_esc($a->Title) . '" loading="lazy" /></span>'
+        $cat = lightning_cat_name($a);
+        $tag = $cat !== '' ? '<em class="np-tag">' . lightning_esc($cat) . '</em>' : '';
+        $out .= '<a class="np-sub" href="' . lightning_esc($a->Url) . '">'
+            . '<span class="np-sub-img"><img src="' . lightning_esc($img) . '" alt="' . lightning_esc($a->Title) . '" loading="lazy" /></span>'
             . '<span class="np-sub-body">' . $tag
-            . '<strong class="np-sub-title">' . newspro_esc($a->Title) . '</strong>'
-            . '<time class="np-sub-date">' . newspro_date($a) . '</time>'
+            . '<strong class="np-sub-title">' . lightning_esc($a->Title) . '</strong>'
+            . '<time class="np-sub-date">' . lightning_date($a) . '</time>'
             . '<span class="np-sub-more">查看详情</span></span>'
             . '</a>';
     }
@@ -1311,7 +1508,7 @@ function newspro_sub_html()
 }
 
 /** 小图文自定封面：补全成完整地址（支持 /zb_users/upload/x.jpg 与直接填文件名） */
-function newspro_sub_img_url($u)
+function lightning_sub_img_url($u)
 {
     global $zbp;
     $u = trim((string) $u);
@@ -1325,14 +1522,14 @@ function newspro_sub_img_url($u)
 }
 
 /** 精选卡片用：先按文章找，找不到再按独立页面找（Z-Blog 的文章与页面在不同查询入口） */
-function newspro_pick_by_url($url)
+function lightning_pick_by_url($url)
 {
     global $zbp;
     $url = trim((string) $url);
     if ($url === '') {
         return null;
     }
-    $one = newspro_article_by_url($url);
+    $one = lightning_article_by_url($url);
     if ($one) {
         return $one;
     }
@@ -1365,19 +1562,113 @@ function newspro_pick_by_url($url)
     return null;
 }
 
-/** 首页「最新更新」上方的精选卡片（后台指定文章或页面，固定展示，空则不显示） */
-function newspro_picks_html()
+/** 今日速览：今天发布/更新的文章，做成一条紧凑时间线；当天没更新则整块不输出 */
+function lightning_today_html()
 {
-    if (!np_on('show_picks')) {
+    global $zbp;
+    if (!lightning_on('today_on')) {
+        return '';
+    }
+    $num = (int) lightning_get('today_num');
+    if ($num <= 0) {
+        $num = 5;
+    }
+    $start = strtotime(date('Y-m-d'));
+    // 后台手选了文章 → 按填写的顺序与条数走，不再看发布时间
+    $np_picked = array();
+    foreach (preg_split('/\r\n|\r|\n/', (string) lightning_get('today_urls')) as $np_line) {
+        $np_line = trim($np_line);
+        if ($np_line === '') {
+            continue;
+        }
+        $np_one = lightning_pick_by_url($np_line);
+        if ($np_one) {
+            $np_picked[] = $np_one;
+        }
+        if (count($np_picked) >= $num) {
+            break;
+        }
+    }
+    $is_today = true;
+    if ($np_picked) {
+        $arts = $np_picked;
+    } else {
+        // 今天有更新 → 今日速览；今天没更新 → 退成「近期速览」取最近几篇，避免整块永远不出现
+        $arts = $zbp->GetArticleList(
+            '*',
+            array(array('>=', 'log_PostTime', $start)),
+            array('log_PostTime' => 'DESC'),
+            $num,
+            null
+        );
+        if (!$arts) {
+            $is_today = false;
+            $arts = $zbp->GetArticleList('*', null, array('log_PostTime' => 'DESC'), $num, null);
+        }
+    }
+    if (!$arts) {
+        return '';
+    }
+    $li = '';
+    foreach ($arts as $a) {
+        $url = htmlspecialchars((string) $a->Url, ENT_QUOTES, 'UTF-8');
+        $title = htmlspecialchars((string) $a->Title, ENT_QUOTES, 'UTF-8');
+        $day = date('Y-m-d', (int) $a->PostTime);
+        $cname = lightning_cat_name($a);
+        $cname = htmlspecialchars($cname, ENT_QUOTES, 'UTF-8');
+        $txt = trim(strip_tags((string) $a->Intro));
+        if ($txt === '') {
+            $txt = trim(strip_tags((string) $a->Content));
+        }
+        $txt = trim(preg_replace('/\s+/u', ' ', $txt));
+        $full = $txt;
+        $txt = function_exists('mb_substr') ? mb_substr($txt, 0, 46, 'UTF-8') : substr($txt, 0, 46);
+        if ($txt !== '' && $txt !== $full) {
+            $txt = preg_replace('/[\s,，、;；:：。.]+$/u', '', $txt) . '…';
+        }
+        $li .= '<a class="np-today-card" href="' . $url . '">'
+            . '<span class="np-today-top">'
+            . ($cname !== '' ? '<em class="np-today-cat">' . $cname . '</em>' : '<em class="np-today-cat">' . ($is_today ? '今日' : '近期') . '</em>')
+            . '<time class="np-today-date"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>' . $day . '</time>'
+            . (lightning_on('card_show_views') ? '<em class="np-today-views">阅读 ' . (int) $a->ViewNums . '</em>' : '')
+            . '</span>'
+            . '<span class="np-today-t">' . $title . '</span>'
+            . ($txt !== '' ? '<span class="np-today-intro">' . htmlspecialchars($txt, ENT_QUOTES, 'UTF-8') . '</span>' : '')
+            . '</a>';
+    }
+    $tt = trim((string) lightning_get('today_title'));
+    if ($tt === '') {
+        $tt = '今日速览';
+    }
+    $tt2 = trim((string) lightning_get('today_title_alt'));
+    if ($tt2 === '') {
+        $tt2 = '近期速览';
+    }
+    $tname = $is_today ? $tt : $tt2;
+    $turl = trim((string) lightning_get('today_url'));
+    $tname_html = htmlspecialchars($tname, ENT_QUOTES, 'UTF-8');
+    if ($turl !== '') {
+        $tname_html = '<a href="' . htmlspecialchars($turl, ENT_QUOTES, 'UTF-8') . '">' . $tname_html . '</a>';
+    }
+    return '<section class="np-sec np-today">'
+        . '<header class="np-block-head"><h2 class="np-block-title">' . $tname_html . '</h2>'
+        . '<span class="np-block-sub">' . ($is_today ? 'TODAY · ' : 'LATEST · ') . count($arts) . ' 篇</span></header>'
+        . '<div class="np-today-grid">' . $li . '</div></section>';
+}
+
+/** 首页「最新更新」上方的精选卡片（后台指定文章或页面，固定展示，空则不显示） */
+function lightning_picks_html()
+{
+    if (!lightning_on('show_picks')) {
         return '';
     }
     $arts = array();
-    foreach (preg_split('/\r\n|\r|\n/', (string) newspro_get('picks_urls')) as $line) {
+    foreach (preg_split('/\r\n|\r|\n/', (string) lightning_get('picks_urls')) as $line) {
         $line = trim($line);
         if ($line === '') {
             continue;
         }
-        $one = newspro_pick_by_url($line);
+        $one = lightning_pick_by_url($line);
         if ($one) {
             $arts[] = $one;
         }
@@ -1388,30 +1679,132 @@ function newspro_picks_html()
     if (empty($arts)) {
         return '';
     }
+    $t = trim((string) lightning_get('picks_title'));
+    if ($t === '') {
+        $t = '编辑精选';
+    }
     $cards = '';
+    $row = lightning_on('picks_row');
     foreach ($arts as $a) {
-        $cards .= newspro_card_html($a, false);
+        $cards .= lightning_pick_card_html($a, $row, $t);
     }
     $n = count($arts);
     $gcls = 'np-grid np-grid-4';
-    if ($n === 1) {
+    if ($row) {
+        $gcls = 'np-picks-row' . ($n === 1 ? ' is-single' : '');
+    } elseif ($n === 1) {
         $gcls = 'np-grid np-grid-single';
     } elseif ($n === 2) {
         $gcls = 'np-grid np-grid-2';
     } elseif ($n === 3) {
         $gcls = 'np-grid np-grid-3';
     }
-    $t = trim((string) newspro_get('picks_title'));
-    if ($t === '') {
-        $t = '编辑精选';
-    }
     return '<section class="np-sec np-picks"><header class="np-block-head">'
-        . '<h2 class="np-block-title">' . newspro_esc($t) . '</h2><span class="np-block-sub">PICKS</span></header>'
+        . '<h2 class="np-block-title">' . lightning_esc($t) . '</h2><span class="np-block-sub">PICKS</span></header>'
         . '<div class="' . $gcls . '">' . $cards . '</div></section>';
 }
 
+/** 精选区的单张卡：横排（图左文右）或四列卡；$label 非空时在图片左上角打角标（文字＝精选区标题） */
+function lightning_pick_card_html($article, $row = true, $label = '')
+{
+    $img = lightning_thumb($article, 480, 300);
+    if ($img === '') {
+        $img = lightning_fallback_img($article);
+    }
+    $title = lightning_esc((string) $article->Title);
+    $txt = trim(strip_tags((string) $article->Intro));
+    if ($txt === '') {
+        $txt = trim(strip_tags((string) $article->Content));
+    }
+    $txt = trim(preg_replace('/\s+/u', ' ', $txt));
+    if ($txt !== '') {
+        $txt = function_exists('mb_substr') ? mb_substr($txt, 0, 68, 'UTF-8') : substr($txt, 0, 68);
+        $txt = preg_replace('/[\s,，、;；:：。.]+$/u', '', $txt) . '…';
+    }
+    $label = trim((string) $label);
+    $flag = $label !== '' ? '<span class="np-pick-flag">' . lightning_esc($label) . '</span>' : '';
+    return '<article class="np-card np-pick' . ($row ? ' np-pick-row' : '') . '">'
+        . '<a class="np-card-link" href="' . lightning_esc($article->Url) . '">'
+        . '<span class="np-card-thumb"><img src="' . lightning_esc($img) . '" alt="' . lightning_esc(strip_tags((string) $article->Title)) . '" loading="lazy" decoding="async" />' . $flag . '</span>'
+        . '<span class="np-card-body"><span class="np-card-title">' . $title . '</span>'
+        . ($txt !== '' ? '<span class="np-card-intro">' . lightning_esc($txt) . '</span>' : '')
+        . '<span class="np-card-meta"><time>' . lightning_date($article) . '</time>'
+        . (lightning_on('card_show_views') ? '<em class="np-card-views">阅读 ' . (int) $article->ViewNums . '</em>' : '')
+        . '</span>'
+        . '</span></a></article>';
+}
+
+/** 站点介绍条：一句定位 + 两个按钮（$on 为对应位置的开关键：首页 / 栏目页 / 内容页） */
+function lightning_intro_html($on = 'intro_on_index')
+{
+    if (!lightning_on($on)) {
+        return '';
+    }
+    $title = trim((string) lightning_get('intro_title'));
+    $text = trim((string) lightning_get('intro_text'));
+    if ($title === '' && $text === '') {
+        return '';
+    }
+    $btns = '';
+    $pairs = array(
+        array(lightning_get('intro_btn1_t'), lightning_get('intro_btn1_u'), 'np-intro-btn is-main'),
+        array(lightning_get('intro_btn2_t'), lightning_get('intro_btn2_u'), 'np-intro-btn'),
+    );
+    foreach ($pairs as $p) {
+        $t = trim((string) $p[0]);
+        $u = trim((string) $p[1]);
+        if ($t === '') {
+            continue;
+        }
+        $btns .= '<a class="' . $p[2] . '" href="' . lightning_esc($u !== '' ? $u : lightning_site_host()) . '">' . lightning_esc($t) . '</a>';
+    }
+    return '<section class="np-sec np-intro"><div class="np-intro-box">'
+        . ($title !== '' ? '<h2 class="np-intro-title">' . lightning_esc($title) . '</h2>' : '')
+        . ($text !== '' ? '<p class="np-intro-text">' . lightning_esc($text) . '</p>' : '')
+        . ($btns !== '' ? '<div class="np-intro-btns">' . $btns . '</div>' : '')
+        . '</div></section>';
+}
+
+/** 文章页右侧栏：本文目录（JS 生成）+ 同栏目热门 */
+function lightning_aside_html($article)
+{
+    global $zbp;
+    if (!lightning_on('art_aside')) {
+        return '';
+    }
+    $out = '<div class="np-aside-sticky"><section class="np-aside-box"><h3 class="np-aside-t">本文目录</h3>'
+        . '<ul class="np-toc" id="npToc"><li class="np-toc-empty">正文里的二级标题会自动列在这里</li></ul></section>';
+    $arts = array();
+    if (is_object($article)) {
+        $arts = $zbp->GetArticleList(
+            '*',
+            array(array('=', 'log_CateID', (int) $article->CateID)),
+            array('log_PostTime' => 'DESC'),
+            8,
+            null
+        );
+    }
+    $li = '';
+    $k = 0;
+    foreach ($arts as $a) {
+        if (is_object($article) && (int) $a->ID === (int) $article->ID) {
+            continue;
+        }
+        $k++;
+        $li .= '<li><a href="' . lightning_esc($a->Url) . '">' . lightning_esc((string) $a->Title) . '</a></li>';
+        if ($k >= 5) {
+            break;
+        }
+    }
+    if ($li !== '') {
+        $out .= '<section class="np-aside-box"><h3 class="np-aside-t">同栏目文章</h3><ul class="np-aside-list">' . $li . '</ul></section>';
+    }
+    $out .= '</div>';
+    return '<aside class="np-art-side">' . $out . '</aside>';
+}
+
 /** 文章页：相关阅读（同分类、排除当前篇，最多 3 篇） */
-function newspro_related_html($article)
+function lightning_related_html($article)
 {
     global $zbp;
     if (!is_object($article)) {
@@ -1425,7 +1818,7 @@ function newspro_related_html($article)
         if ((int) $a->ID === (int) $article->ID) {
             continue;
         }
-        $cards .= newspro_card_html($a, true);
+        $cards .= lightning_card_html($a, true, 'content');
         $n++;
         if ($n >= 3) {
             break;
@@ -1439,10 +1832,10 @@ function newspro_related_html($article)
 }
 
 /** 站点根地址（优先真实访问域名，避免缓存成 localhost） */
-function np_site_host()
+function lightning_site_host()
 {
     global $zbp;
-    $own = trim((string) newspro_get('site_host'));
+    $own = trim((string) lightning_get('site_host'));
     if ($own === '0') {
         $own = '';
     }
@@ -1467,13 +1860,13 @@ function np_site_host()
  *  day/week/month：每份最多 2000 条，超出自动分片
  *  文章按 500 条一批读取，内存占用与文章总量无关
  */
-function np_sitemap_build($span = 'all')
+function lightning_sitemap_build($span = 'all')
 {
     global $zbp;
     $file_chunk_all = 50000;
     $file_chunk_date = 2000;
     $batch = 500;
-    $host = np_site_host();
+    $host = lightning_site_host();
     $freq = 'daily';
     $prio = '0.8';
     $spans = array('day' => 86400, 'week' => 604800, 'month' => 2592000, 'all' => 0);
@@ -1503,7 +1896,7 @@ function np_sitemap_build($span = 'all')
                     $x .= '<url><loc>' . htmlspecialchars($func_url($c->Url)) . '</loc><changefreq>' . $freq . '</changefreq><priority>0.6</priority></url>' . "\n";
                 }
             }
-            if (np_on('tags_on')) {
+            if (lightning_on('tags_on')) {
                 $x .= '<url><loc>' . htmlspecialchars($host . 'tags.html') . '</loc><lastmod>' . date('c') . '</lastmod><changefreq>' . $freq . '</changefreq><priority>0.7</priority></url>' . "\n";
             }
             /* 独立页面（关于我们 / 联系我们 / 免责声明 / 留言本等） */
@@ -1602,59 +1995,42 @@ function np_sitemap_build($span = 'all')
 }
 
 /** 取最近文章链接（每行一条），供站长平台主动推送复制 */
-function np_push_urls($limit = 500)
+function lightning_push_urls($limit = 500)
 {
     global $zbp;
     $arts = $zbp->GetArticleList('*', null, array('log_PostTime' => 'DESC'), (int) $limit, null);
-    $lines = array(np_site_host());
+    $lines = array(lightning_site_host());
     foreach ($arts as $a) {
         $lines[] = $a->Url;
     }
     return implode("\n", $lines);
 }
 
-/** 极简 HTTP 客户端：优先 curl，没有 curl 退回 stream。$body 为 null 时发 GET */
-function np_http_fetch($url, $body = null, $timeout = 15)
+/** 抓取远程内容：统一走 Z-BlogPHP 自带 Network 组件，不自建 curl / stream */
+function lightning_http_fetch($url, $body = null, $timeout = 15)
 {
-    if (function_exists('curl_init')) {
-        $ch = curl_init($url);
-        $opt = array(
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_SSL_VERIFYPEER => false,
-            CURLOPT_SSL_VERIFYHOST => false,
-            CURLOPT_USERAGENT => 'Lightning-Theme/1.7',
-        );
+    $ajax = class_exists('Network') ? Network::Create() : null;
+    if (!$ajax) {
+        return array('code' => 0, 'body' => '', 'err' => '服务器没有可用的网络组件');
+    }
+    try {
+        $ajax->open($body === null ? 'GET' : 'POST', $url);
+        $ajax->enableGzip();
+        $ajax->setTimeOuts((int) $timeout, 8, 0, 0);
+        $ajax->setRequestHeader('User-Agent', 'Lightning-Theme/2.1.1');
         if ($body !== null) {
-            $opt[CURLOPT_POST] = true;
-            $opt[CURLOPT_POSTFIELDS] = $body;
-            $opt[CURLOPT_HTTPHEADER] = array('Content-Type: text/plain; charset=utf-8');
+            $ajax->setRequestHeader('Content-Type', 'text/plain; charset=utf-8');
         }
-        curl_setopt_array($ch, $opt);
-        $out = curl_exec($ch);
-        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err = (string) curl_error($ch);
-        curl_close($ch);
-        return array('code' => $code, 'body' => (string) $out, 'err' => $err);
+        $ajax->send($body === null ? '' : (string) $body);
+    } catch (Exception $e) {
+        return array('code' => 0, 'body' => '', 'err' => $e->getMessage());
     }
-    $ctx = array('http' => array('timeout' => $timeout, 'ignore_errors' => true));
-    if ($body !== null) {
-        $ctx['http']['method'] = 'POST';
-        $ctx['http']['header'] = "Content-Type: text/plain; charset=utf-8\r\n";
-        $ctx['http']['content'] = $body;
-    }
-    $out = @file_get_contents($url, false, stream_context_create($ctx));
-    $code = 0;
-    if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
-        $code = (int) $m[1];
-    }
-    return array('code' => $code, 'body' => (string) $out, 'err' => $out === false ? '请求失败' : '');
+    $code = (int) $ajax->status;
+    return array('code' => $code, 'body' => (string) $ajax->responseText, 'err' => $code > 0 ? '' : '请求失败');
 }
 
 /** 把百度接口的错误码翻成人话 */
-function np_baidu_err_text($code, $msg)
+function lightning_baidu_err_text($code, $msg)
 {
     $msg = strtolower(trim((string) $msg));
     if (strpos($msg, 'over quota') !== false) {
@@ -1678,7 +2054,7 @@ function np_baidu_err_text($code, $msg)
  * @param string $site  站点根地址（http:// 或 https:// 开头）
  * @param int    $max   单次最多推几条，默认 100
  */
-function np_baidu_push($token, $site, $max = 100)
+function lightning_baidu_push($token, $site, $max = 100)
 {
     global $zbp;
     $token = trim((string) $token);
@@ -1689,16 +2065,16 @@ function np_baidu_push($token, $site, $max = 100)
     if ($site === '' || !preg_match('#^https?://#i', $site)) {
         return array('ok' => 0, 'msg' => '站点地址不合法，请先在「品牌与顶部」里填好站点地址');
     }
-    $api = 'http://data.zz.baidu.com/urls?site=' . rawurlencode($site) . '&token=' . rawurlencode($token);
+    $api = 'https://data.zz.baidu.com/urls?site=' . rawurlencode($site) . '&token=' . rawurlencode($token);
 
-    $q = np_http_fetch($api, null, 12);
+    $q = lightning_http_fetch($api, null, 12);
     $qj = json_decode($q['body'], true);
     if (!is_array($qj)) {
         $hint = $q['code'] > 0 ? ('百度返回了非 JSON 内容（HTTP ' . $q['code'] . '）') : '连不上百度接口';
         return array('ok' => 0, 'msg' => $hint . ($q['err'] !== '' ? '：' . $q['err'] : '，检查服务器能否访问 data.zz.baidu.com'));
     }
     if (isset($qj['error'])) {
-        return array('ok' => 0, 'msg' => np_baidu_err_text($qj['error'], isset($qj['message']) ? $qj['message'] : ''));
+        return array('ok' => 0, 'msg' => lightning_baidu_err_text($qj['error'], isset($qj['message']) ? $qj['message'] : ''));
     }
     if ($q['code'] !== 200) {
         return array('ok' => 0, 'msg' => '百度接口返回 HTTP ' . $q['code'] . '，稍后再试');
@@ -1716,13 +2092,13 @@ function np_baidu_push($token, $site, $max = 100)
     foreach ($arts as $a) {
         $urls[] = $a->Url;
     }
-    $p = np_http_fetch($api, implode("\n", $urls), 20);
+    $p = lightning_http_fetch($api, implode("\n", $urls), 20);
     $pj = json_decode($p['body'], true);
     if (!is_array($pj)) {
         return array('ok' => 0, 'msg' => '推送发出后没拿到有效响应（HTTP ' . $p['code'] . '）');
     }
     if (isset($pj['error'])) {
-        return array('ok' => 0, 'msg' => np_baidu_err_text($pj['error'], isset($pj['message']) ? $pj['message'] : ''));
+        return array('ok' => 0, 'msg' => lightning_baidu_err_text($pj['error'], isset($pj['message']) ? $pj['message'] : ''));
     }
     return array(
         'ok' => 1,
@@ -1733,7 +2109,7 @@ function np_baidu_push($token, $site, $max = 100)
 }
 
 /** 老配置兼容：主题目录内 .jpg 若已有同名 .webp，自动换成 webp（升级不改用户已存的图片路径） */
-function np_webp_swap($rel)
+function lightning_webp_swap($rel)
 {
     $rel = trim((string) $rel);
     if ($rel === '' || preg_match('#^(https?:)?//#i', $rel) || strpos($rel, 'data:') === 0) {
@@ -1752,10 +2128,10 @@ function np_webp_swap($rel)
 }
 
 /** 把配置里的图片路径转成前台可用的绝对地址 */
-function np_img_url($v)
+function lightning_img_url($v)
 {
     global $zbp;
-    $v = np_webp_swap($v);
+    $v = lightning_webp_swap($v);
     $v = trim((string) $v);
     if ($v === '') {
         return '';
@@ -1763,71 +2139,76 @@ function np_img_url($v)
     if (preg_match('#^(https?:)?//#i', $v) || strpos($v, 'data:') === 0) {
         return $v;
     }
-    return np_site_host() . 'zb_users/theme/' . $zbp->theme . '/' . ltrim($v, '/');
+    return lightning_site_host() . 'zb_users/theme/' . $zbp->theme . '/' . ltrim($v, '/');
 }
 
 /** 生成广告位 HTML：支持「手机端隐藏」与「移动端独立代码」两种窄屏策略 */
-function np_ad_box($key, $cls = '')
+function lightning_ad_box($key, $cls = '')
 {
-    if (newspro_get($key . '_on') !== '1') {
+    if (lightning_get($key . '_on') !== '1') {
         return '';
     }
-    $desk = trim((string) newspro_get($key));
+    $desk = trim((string) lightning_get($key));
     // 手机端隐藏：加 np-ad-desk，窄屏（≤768px）CSS 会把这一块隐藏
-    $moff = (newspro_get($key . '_moff') === '1');
+    $moff = (lightning_get($key . '_moff') === '1');
     return '<div class="' . trim('np-ad ' . $cls . ($moff ? ' np-ad-desk' : '')) . '">' . $desk . '</div>';
 }
 
 /** 把配置与各区块注入模板变量 */
-function newspro_template_display(&$template, &$entryPage)
+function lightning_template_display(&$template, &$entryPage)
 {
     global $zbp;
     $img_keys = array('logo_img', 'favicon', 'hero_bg');
-    foreach (newspro_defaults() as $k => $v) {
+    foreach (lightning_defaults() as $k => $v) {
         // 标签云的 tags_* 配置由 np_tags_* 单独注入，这里跳过，避免空值覆盖模板标签
         if (strpos($k, 'tags_') === 0) {
             continue;
         }
-        $val = newspro_get($k);
+        $val = lightning_get($k);
         if (in_array($k, $img_keys, true)) {
-            $val = np_img_url($val);
+            $val = lightning_img_url($val);
         }
         $template->SetTags('np_' . $k, $val);
     }
-    $template->SetTags('np_slider', newspro_slider_html());
-    $template->SetTags('np_sub', newspro_sub_html());
-    $template->SetTags('np_picks', newspro_picks_html());
+    $template->SetTags('np_slider', lightning_slider_html());
+    $template->SetTags('np_sub', lightning_sub_html());
+    $template->SetTags('np_picks', lightning_picks_html());
+    $template->SetTags('np_today', lightning_today_html());
+    $template->SetTags('np_intro', lightning_intro_html());
+    $template->SetTags('np_intro_index', lightning_intro_html('intro_on_index'));
+    $template->SetTags('np_intro_cat', lightning_intro_html('intro_on_cat'));
+    $template->SetTags('np_intro_single', lightning_intro_html('intro_on_single'));
     // 广告位：桌面/移动分流后的完整 HTML
-    $template->SetTags('np_ad_head_box', np_ad_box('ad_head', 'np-ad-head'));
-    $template->SetTags('np_ad_hero_box', np_ad_box('ad_hero', 'np-ad-wide'));
-    $template->SetTags('np_ad_list_box', np_ad_box('ad_list', 'np-ad-wide'));
-    $template->SetTags('np_ad_art_top_box', np_ad_box('ad_art_top', ''));
-    $template->SetTags('np_ad_art_bottom_box', np_ad_box('ad_art_bottom', ''));
-    $template->SetTags('np_ad_foot_box', np_ad_box('ad_foot', 'np-ad-foot'));
-    $template->SetTags('np_hot', newspro_hot_html());
-    $template->SetTags('np_cat_sections', newspro_cat_sections_html());
-    $template->SetTags('np_ranks', newspro_rank_html());
-    $template->SetTags('np_friends', newspro_friend_html());
+    $template->SetTags('np_ad_head_box', lightning_ad_box('ad_head', 'np-ad-head'));
+    $template->SetTags('np_ad_hero_box', lightning_ad_box('ad_hero', 'np-ad-wide'));
+    $template->SetTags('np_ad_list_box', lightning_ad_box('ad_list', 'np-ad-wide'));
+    $template->SetTags('np_ad_art_top_box', lightning_ad_box('ad_art_top', ''));
+    $template->SetTags('np_ad_art_bottom_box', lightning_ad_box('ad_art_bottom', ''));
+    $template->SetTags('np_ad_foot_box', lightning_ad_box('ad_foot', 'np-ad-foot'));
+    $template->SetTags('np_hot', lightning_hot_html());
+    $template->SetTags('np_cat_sections', lightning_cat_sections_html());
+    $template->SetTags('np_ranks', lightning_rank_html());
+    $template->SetTags('np_friends', lightning_friend_html());
     // 友链显示范围：all=全站每页 / index=仅首页
-    $template->SetTags('np_friends_all', newspro_get('friend_scope') === 'all');
+    $template->SetTags('np_friends_all', lightning_get('friend_scope') === 'all');
     // 悬浮组「去留言本」按钮（2.0.7）
-    $template->SetTags('np_dock_chat', np_on('dock_chat') && np_guestbook_url() !== '');
-    $template->SetTags('np_gb_url', np_guestbook_url());
-    $template->SetTags('np_backtop_down', np_on('backtop_down'));
-    $template->SetTags('np_footer_links', np_footer_links_html());
-    $template->SetTags('np_footer_notice', np_footer_notice_html());
-    $template->SetTags('np_footer_stat', trim((string) newspro_get('footer_stat')));
+    $template->SetTags('np_dock_chat', lightning_on('dock_chat') && lightning_guestbook_url() !== '');
+    $template->SetTags('np_gb_url', lightning_guestbook_url());
+    $template->SetTags('np_backtop_down', lightning_on('backtop_down'));
+    $template->SetTags('np_footer_links', lightning_footer_links_html());
+    $template->SetTags('np_footer_notice', lightning_footer_notice_html());
+    $template->SetTags('np_footer_stat', trim((string) lightning_get('footer_stat')));
     // 版权文字：留空则自动输出「© 年份 站点名 保留所有权利」（主题包已含 ©，PHP 内不做拼接以避开 Intellisense 误报）
-    $np_copy = trim((string) newspro_get('copyright'));
+    $np_copy = trim((string) lightning_get('copyright'));
     if ($np_copy === '') {
         $np_copy = '© ' . date('Y') . ' ' . $zbp->name . ' 保留所有权利';
     }
     $template->SetTags('np_copyright', $np_copy);
     // 联系方式：纯文本输出，统一转义，避免粘贴的代码破坏页脚
-    $template->SetTags('np_foot_contact', htmlspecialchars(trim((string) newspro_get('foot_contact')), ENT_QUOTES, 'UTF-8'));
+    $template->SetTags('np_foot_contact', htmlspecialchars(trim((string) lightning_get('foot_contact')), ENT_QUOTES, 'UTF-8'));
     // 标签云入口：装好即用，不需要后台建页面
-    $template->SetTags('np_tags_url', np_tags_url());
-    $template->SetTags('np_tags_nav', np_on('tags_nav') && np_on('tags_on'));
+    $template->SetTags('lightning_tags_url', lightning_tags_url());
+    $template->SetTags('np_tags_nav', lightning_on('tags_nav') && lightning_on('tags_on'));
 }
 
 /* ================= 标签云独立页面 =================
@@ -1836,17 +2217,17 @@ function newspro_template_display(&$template, &$entryPage)
  * 依赖的只是 Z-Blog 通用伪静态：未命中的路径转发给 index.php。
  */
 
-function np_tags_paths()
+function lightning_tags_paths()
 {
     return array('/tags.html', '/tags', '/tagcloud.html', '/tag-cloud.html', '/tags/index.html');
 }
 
 /** 当前请求路径：去掉站点子目录，统一成 /xxx 形式 */
-function np_tags_clean_path()
+function lightning_tags_clean_path()
 {
     $path = parse_url(isset($_SERVER['REQUEST_URI']) ? (string) $_SERVER['REQUEST_URI'] : '', PHP_URL_PATH);
     $path = '/' . ltrim((string) $path, '/');
-    $base = rtrim((string) parse_url(np_site_host(), PHP_URL_PATH), '/');
+    $base = rtrim((string) parse_url(lightning_site_host(), PHP_URL_PATH), '/');
     if ($base !== '' && strpos($path, $base . '/') === 0) {
         $path = substr($path, strlen($base));
     }
@@ -1854,9 +2235,9 @@ function np_tags_clean_path()
 }
 
 /** 标签云地址（可带 p / q / s 参数） */
-function np_tags_url($args = array())
+function lightning_tags_url($args = array())
 {
-    $base = np_site_host() . 'tags.html';
+    $base = lightning_site_host() . 'tags.html';
     $qs = array();
     if (is_array($args)) {
         foreach ($args as $k => $v) {
@@ -1869,7 +2250,7 @@ function np_tags_url($args = array())
 }
 
 /** 收集标签云页面的数据与 HTML 片段 */
-function np_tags_payload()
+function lightning_tags_payload()
 {
     global $zbp;
 
@@ -1885,15 +2266,15 @@ function np_tags_payload()
         $sort = 'hot';
     }
 
-    $min = (int) newspro_get('tags_min');
+    $min = (int) lightning_get('tags_min');
     if ($min < 1) {
         $min = 1;
     }
-    $title = trim((string) newspro_get('tags_title'));
+    $title = trim((string) lightning_get('tags_title'));
     if ($title === '') {
         $title = '标签云';
     }
-    $desc = trim((string) newspro_get('tags_desc'));
+    $desc = trim((string) lightning_get('tags_desc'));
     if ($desc === '') {
         $desc = '按标签浏览全站内容，找到你关心的主题。标签越热门，字号越大。';
     }
@@ -1953,13 +2334,13 @@ function np_tags_payload()
     if ($page_all > 1) {
         $pager_html .= '<nav class="np-pagebar np-tags-pager" aria-label="标签分页">';
         if ($page > 1) {
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(np_tags_url(array('p' => $page - 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">上一页</a>';
+            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $page - 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">上一页</a>';
         }
         $span = 4;
         $start = max(1, $page - $span);
         $end = min($page_all, $page + $span);
         if ($start > 1) {
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(np_tags_url(array('q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">1</a>';
+            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">1</a>';
             if ($start > 2) {
                 $pager_html .= '<span class="np-pg-dot">…</span>';
             }
@@ -1968,17 +2349,17 @@ function np_tags_payload()
             if ($i === $page) {
                 $pager_html .= '<span class="np-pg-now">' . $i . '</span>';
             } else {
-                $pager_html .= '<a class="np-pg-btn" href="' . $esc(np_tags_url(array('p' => $i, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">' . $i . '</a>';
+                $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $i, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">' . $i . '</a>';
             }
         }
         if ($end < $page_all) {
             if ($end < $page_all - 1) {
                 $pager_html .= '<span class="np-pg-dot">…</span>';
             }
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(np_tags_url(array('p' => $page_all, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">' . $page_all . '</a>';
+            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $page_all, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">' . $page_all . '</a>';
         }
         if ($page < $page_all) {
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(np_tags_url(array('p' => $page + 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">下一页</a>';
+            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $page + 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">下一页</a>';
         }
         $pager_html .= '</nav>';
     }
@@ -2001,29 +2382,29 @@ function np_tags_payload()
         'page'         => $page,
         'page_all'     => $page_all,
         'total'        => $total,
-        'url'          => np_tags_url(),
+        'url'          => lightning_tags_url(),
         'list'         => $list_html,
         'cloud'        => $cloud_html,
         'pager'        => $pager_html,
         'sub'          => $q !== '' ? 'SEARCH' : ($sort === 'name' ? 'A-Z' : 'ALL'),
-        'canonical'    => np_tags_url($page > 1 ? array('p' => $page) : array()),
-        'sort_hot'     => np_tags_url(array('q' => $q)),
-        'sort_name'    => np_tags_url(array('q' => $q, 's' => 'name')),
+        'canonical'    => lightning_tags_url($page > 1 ? array('p' => $page) : array()),
+        'sort_hot'     => lightning_tags_url(array('q' => $q)),
+        'sort_name'    => lightning_tags_url(array('q' => $q, 's' => 'name')),
     );
 }
 
 /* ---------------- 标签库清理 ---------------- */
 
 /** 标签名里常见的乱码字符池（GBK/UTF-8 错位解码产物） */
-function np_tags_noise_pool()
+function lightning_tags_noise_pool()
 {
     return array('銆', '锛', '鏂', '鐨', '鍗', '閬', '冨', '鑰', '枃', '鐗', '婕', '斿', '笁', '鏄', '熷', '涓', '夋', '槦', '鍫', '鈥', '鐢', '靛', '彜', '氱', '墿', '棣', '楀', '潃', '憳', '鑺', '傜', '洰', '鍖', '椾', '鍙', '戠', '幇', '淇', '濇', '姢', '闊', '充', '箰', '勫', '闃', '囩', '鑻', '鐣', '闀', '屽', '屾', '屼', '屩', '囧', '囪', '囬', '囷', '囹', '寲', '鎬', '鏈', '鏃', '鍜', '鍚', '鑳', '鍏', '鍏', '閮', '闀', '鍦', '鍐', '鍙', '鐭', '鐮', '鎴', '鐐', '鑸', '鑹', '鏉', '鏋', '瑗', '钘', '鎶', '鎯', '獲', '銇', '锜', '缁', '绮', '缇', '缂', '缃', '缄', '缑', '缒', '缙', '缚', '缛', '缜', '缝', '缞', '缟', '勬', '垜', '粬', '絾', '捣', '娓', '垶', '歌', '鍏', '鏂', '鍙', '璇', '鎴', '鎬', '鐭', '鐨');
 }
 
 /** 名称中至少两个乱码字符，或整名由乱码字符拼成，判为疑似乱码标签 */
-function np_tags_is_noise($name)
+function lightning_tags_is_noise($name)
 {
-    $pool = np_tags_noise_pool();
+    $pool = lightning_tags_noise_pool();
     $chars = preg_split('//u', (string) $name, -1, PREG_SPLIT_NO_EMPTY);
     if (!$chars) {
         return false;
@@ -2038,7 +2419,7 @@ function np_tags_is_noise($name)
 }
 
 /** 统计标签库：总数、0 篇、仅 1 篇、疑似乱码 */
-function np_tags_audit()
+function lightning_tags_audit()
 {
     global $zbp;
     $tbl = $GLOBALS['table']['Tag'];
@@ -2061,7 +2442,7 @@ function np_tags_audit()
                 $r['sample_solo'][] = $name;
             }
         }
-        if (np_tags_is_noise($name)) {
+        if (lightning_tags_is_noise($name)) {
             $r['garbled']++;
             if (count($r['sample_garbled']) < 12) {
                 $r['sample_garbled'][] = $name . '（' . $c . ' 篇）';
@@ -2072,7 +2453,7 @@ function np_tags_audit()
 }
 
 /** 分批删除匹配的标签，返回本批删除数与剩余匹配数 */
-function np_tags_clean_batch($modes, $limit = 300)
+function lightning_tags_clean_batch($modes, $limit = 300)
 {
     global $zbp;
     $tbl = $GLOBALS['table']['Tag'];
@@ -2089,7 +2470,7 @@ function np_tags_clean_batch($modes, $limit = 300)
         if (in_array('solo', $modes, true) && $c === 1) {
             $hit = true;
         }
-        if (in_array('garbled', $modes, true) && np_tags_is_noise((string) $row['tag_Name'])) {
+        if (in_array('garbled', $modes, true) && lightning_tags_is_noise((string) $row['tag_Name'])) {
             $hit = true;
         }
         if (!$hit) {
@@ -2119,7 +2500,7 @@ function np_tags_clean_batch($modes, $limit = 300)
  */
 
 /** 头像调色板：8 组暖色渐变，按昵称哈希稳定取色 */
-function np_gb_palette()
+function lightning_gb_palette()
 {
     return array(
         array('#ff8a4c', '#ff5b2e'),
@@ -2134,12 +2515,12 @@ function np_gb_palette()
 }
 
 /** 昵称首字牌头像 HTML */
-function np_gb_avatar_html($name, $seed = 0, $size = '')
+function lightning_gb_avatar_html($name, $seed = 0, $size = '')
 {
     $name = trim((string) $name);
     $initial = $name === '' ? '客' : mb_substr($name, 0, 1, 'UTF-8');
     $initial = strtoupper($initial);
-    $pal = np_gb_palette();
+    $pal = lightning_gb_palette();
     $i = (int) (abs(crc32($name . '|' . $seed)) % count($pal));
     $c = $pal[$i];
     $cls = 'np-gb-avatar' . ($size === 'sm' ? ' np-gb-avatar-sm' : '');
@@ -2148,7 +2529,7 @@ function np_gb_avatar_html($name, $seed = 0, $size = '')
 }
 
 /** 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 年月日 */
-function np_gb_ago($ts)
+function lightning_gb_ago($ts)
 {
     $ts = (int) $ts;
     if ($ts <= 0) {
@@ -2171,17 +2552,17 @@ function np_gb_ago($ts)
 }
 
 /** 留言本：禁止站外链接（提交时拦截）。开启 gb_no_external 后，外链直接拒绝；站内链接放行 */
-function np_gb_comment_guard(&$cmt)
+function lightning_gb_comment_guard(&$cmt)
 {
     global $zbp;
-    if (!np_on('gb_no_external')) {
+    if (!lightning_on('gb_no_external')) {
         return;
     }
     $text = (string) $cmt->Content;
     if ($text === '') {
         return;
     }
-    $host = strtolower((string) parse_url(np_site_host(), PHP_URL_HOST));
+    $host = strtolower((string) parse_url(lightning_site_host(), PHP_URL_HOST));
     $bad = false;
 
     // 带协议或以 www. 开头的链接
@@ -2215,14 +2596,14 @@ function np_gb_comment_guard(&$cmt)
 }
 
 /** 留言内容里把「本站链接」渲染成可点击链接（其余保持纯文本） */
-function np_gb_linkify($text)
+function lightning_gb_linkify($text)
 {
     $text = (string) $text;
     if (stripos($text, 'http') === false && strpos($text, '.html') === false) {
         return $text;
     }
-    $host = strtolower((string) parse_url(np_site_host(), PHP_URL_HOST));
-    $base = rtrim((string) parse_url(np_site_host(), PHP_URL_PATH), '/');
+    $host = strtolower((string) parse_url(lightning_site_host(), PHP_URL_HOST));
+    $base = rtrim((string) parse_url(lightning_site_host(), PHP_URL_PATH), '/');
 
     // 1) 带本站域名的绝对链接
     if ($host !== '') {
@@ -2249,10 +2630,10 @@ function np_gb_linkify($text)
     return $text;
 }
 
-function np_gb_wall($article)
+function lightning_gb_wall($article)
 {
     global $zbp;
-    $per = (int) newspro_get('gb_per');
+    $per = (int) lightning_get('gb_per');
     $per = $per < 1 ? 12 : ($per > 50 ? 50 : $per);
     $page = isset($_GET['np_gbpage']) ? (int) $_GET['np_gbpage'] : 1;
     if ($page < 1) {
@@ -2301,21 +2682,21 @@ function np_gb_wall($article)
     $list = array_slice($tops, ($page - 1) * $per, $per);
     $total = count($all);
 
-    $nick_mode = (string) newspro_get('gb_nick_mode');
-    $nick_def = trim((string) newspro_get('gb_nick_default'));
+    $nick_mode = (string) lightning_get('gb_nick_mode');
+    $nick_def = trim((string) lightning_get('gb_nick_default'));
     if ($nick_def === '') {
         $nick_def = '路过的朋友';
     }
-    $avatar = (string) newspro_get('gb_avatar');
-    $like_on = np_on('gb_like');
-    $max = (int) newspro_get('gb_max');
+    $avatar = (string) lightning_get('gb_avatar');
+    $like_on = lightning_on('gb_like');
+    $max = (int) lightning_get('gb_max');
     $max = $max < 20 ? 500 : $max;
 
     $avatar_html = function ($c, $name, $size) use ($avatar) {
         if ($avatar === 'builtin') {
             return '<span class="np-gb-avatar np-gb-avatar-img' . ($size === 'sm' ? ' np-gb-avatar-sm' : '') . '" aria-hidden="true">✎</span>';
         }
-        return np_gb_avatar_html($name, 0, $size === 'sm' ? 'sm' : '');
+        return lightning_gb_avatar_html($name, 0, $size === 'sm' ? 'sm' : '');
     };
     $name_of = function ($c) use ($nick_def) {
         // StaticName = 别名优先、无别名回退用户名；访客仍是其自填昵称
@@ -2344,10 +2725,10 @@ function np_gb_wall($article)
             $html .= '<article class="np-gb-card" id="gb' . (int) $c->ID . '">'
                 . '<header class="np-gb-head">'
                 . $avatar_html($c, $name, 'lg')
-                . '<div class="np-gb-who"><b>' . $name_html . '</b><span>' . np_gb_ago($c->PostTime) . '</span></div>'
+                . '<div class="np-gb-who"><b>' . $name_html . '</b><span>' . lightning_gb_ago($c->PostTime) . '</span></div>'
                 . '<span class="np-gb-no">#' . $no . '</span>'
                 . '</header>'
-                . '<div class="np-gb-body">' . np_gb_linkify($c->Content) . '</div>';
+                . '<div class="np-gb-body">' . lightning_gb_linkify($c->Content) . '</div>';
 
             if (!empty($kids[(int) $c->ID])) {
                 $html .= '<div class="np-gb-replies">';
@@ -2359,9 +2740,9 @@ function np_gb_wall($article)
                         . $avatar_html($r, $rn, 'sm')
                         . '<b>' . $rnh . '</b>'
                         . '<span class="np-gb-reply-tag">回复</span>'
-                        . '<span class="np-gb-reply-time">' . np_gb_ago($r->PostTime) . '</span>'
+                        . '<span class="np-gb-reply-time">' . lightning_gb_ago($r->PostTime) . '</span>'
                         . '</header>'
-                        . '<div class="np-gb-reply-body">' . np_gb_linkify($r->Content) . '</div>'
+                        . '<div class="np-gb-reply-body">' . lightning_gb_linkify($r->Content) . '</div>'
                         . '</div>';
                 }
                 $html .= '</div>';
@@ -2417,20 +2798,20 @@ function np_gb_wall($article)
         'max' => $max,
         'nick_mode' => $nick_mode,
         'nick_default' => $nick_def,
-        'mail_mode' => (string) newspro_get('gb_mail_mode'),
+        'mail_mode' => (string) lightning_get('gb_mail_mode'),
         'like_on' => $like_on,
         'avatar' => $avatar,
-        'verify_off' => (newspro_get('gb_verify') === 'off'),
+        'verify_off' => (lightning_get('gb_verify') === 'off'),
     );
 }
 
 /** 留言须知：后台留空则给一份通用文案 */
-function np_gb_notice_html()
+function lightning_gb_notice_html()
 {
-    $txt = trim((string) newspro_get('gb_notice'));
+    $txt = trim((string) lightning_get('gb_notice'));
     if ($txt === '') {
         $txt = "1. 请文明留言，广告、政治敏感与人身攻击会被删除。\n2. 留言审核通过后才会显示，通常几小时内处理。\n3. 邮箱不会公开，只用于必要时回信。";
-        if (np_on('gb_no_external')) {
+        if (lightning_on('gb_no_external')) {
             $txt .= "\n4. 只允许站内链接（本站地址或 /123.html 这类路径），外链会被拦截。";
         }
     }
@@ -2447,20 +2828,20 @@ function np_gb_notice_html()
 }
 
 /** 命中标签云路径时直接渲染，不再走 Z-Blog 默认路由 */
-function np_tags_route()
+function lightning_tags_route()
 {
     if (PHP_SAPI === 'cli' || empty($_SERVER['REQUEST_URI'])) {
         return;
     }
-    if (!in_array(np_tags_clean_path(), np_tags_paths(), true)) {
+    if (!in_array(lightning_tags_clean_path(), lightning_tags_paths(), true)) {
         return;
     }
     global $zbp;
-    if (!np_on('tags_on')) {
+    if (!lightning_on('tags_on')) {
         return;
     }
 
-    $d = np_tags_payload();
+    $d = lightning_tags_payload();
     $zbp->title = $d['title'];
 
     $template = &$zbp->GetTemplate();
@@ -2471,7 +2852,7 @@ function np_tags_route()
     $template->SetTags('np_tags_desc', htmlspecialchars($d['desc'], ENT_QUOTES, 'UTF-8'));
     $template->SetTags('np_tags_stat', htmlspecialchars($d['stat'], ENT_QUOTES, 'UTF-8'));
     $template->SetTags('np_tags_q', htmlspecialchars($d['q'], ENT_QUOTES, 'UTF-8'));
-    $template->SetTags('np_tags_url', $d['url']);
+    $template->SetTags('lightning_tags_url', $d['url']);
     $template->SetTags('np_tags_canonical', $d['canonical']);
     $template->SetTags('np_tags_list', $d['list']);
     $template->SetTags('np_tags_cloud', $d['cloud']);
@@ -2498,28 +2879,29 @@ function InstallPlugin_Lightning()
 
 function ActivePlugin_Lightning()
 {
-    np_css_guard();
-    Add_Filter_Plugin('Filter_Plugin_ViewList_Core', 'newspro_viewlist_core');
-    Add_Filter_Plugin('Filter_Plugin_Template_Display', 'newspro_template_display');
-    Add_Filter_Plugin('Filter_Plugin_Admin_ThemeMng_SubMenu', 'np_theme_submenu');
-    Add_Filter_Plugin('Filter_Plugin_Admin_TopMenu', 'np_admin_topmenu');
-    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'np_tags_route');
-    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'np_template_guard');
-    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'np_stat_guard');
-    Add_Filter_Plugin('Filter_Plugin_ViewPost_Template', 'np_page_template_guard');
-    Add_Filter_Plugin('Filter_Plugin_PostComment_Core', 'np_gb_comment_guard');
-    Add_Filter_Plugin('Filter_Plugin_Cmd_Begin', 'np_gb_verify_bypass');
-    Add_Filter_Plugin('Filter_Plugin_Post_Prev', 'np_post_prev');
-    Add_Filter_Plugin('Filter_Plugin_Post_Next', 'np_post_next');
-    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'np_config_heal');
-    Add_Filter_Plugin('Filter_Plugin_Admin_Begin', 'np_config_heal');
+    lightning_css_guard();
+    Add_Filter_Plugin('Filter_Plugin_ViewList_Core', 'lightning_viewlist_core');
+    Add_Filter_Plugin('Filter_Plugin_Template_Display', 'lightning_template_display');
+    Add_Filter_Plugin('Filter_Plugin_Admin_ThemeMng_SubMenu', 'lightning_theme_submenu');
+    Add_Filter_Plugin('Filter_Plugin_Admin_TopMenu', 'lightning_admin_topmenu');
+    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'lightning_tags_route');
+    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'lightning_template_guard');
+    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'lightning_stat_guard');
+    Add_Filter_Plugin('Filter_Plugin_ViewPost_Template', 'lightning_page_template_guard');
+    Add_Filter_Plugin('Filter_Plugin_PostComment_Core', 'lightning_gb_comment_guard');
+    Add_Filter_Plugin('Filter_Plugin_Cmd_Begin', 'lightning_gb_verify_bypass');
+    Add_Filter_Plugin('Filter_Plugin_Post_Prev', 'lightning_post_prev');
+    Add_Filter_Plugin('Filter_Plugin_Post_Next', 'lightning_post_next');
+    Add_Filter_Plugin('Filter_Plugin_PostArticle_Core', 'lightning_auto_intro');
+    Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'lightning_config_heal');
+    Add_Filter_Plugin('Filter_Plugin_Admin_Begin', 'lightning_config_heal');
     /* 评论验证接管：只在提交评论的请求里注册，登录验证码不受影响 */
     $np_cmt_act = isset($_GET['act']) ? (string) $_GET['act'] : '';
     if ($np_cmt_act === '' && isset($zbp->action)) {
         $np_cmt_act = (string) $zbp->action;
     }
-    if ($np_cmt_act === 'cmt' && (string) newspro_get('cmt_verify') !== 'core') {
-        Add_Filter_Plugin('Filter_Plugin_Zbp_CheckValidCode', 'newspro_check_captcha');
+    if ($np_cmt_act === 'cmt' && (string) lightning_get('cmt_verify') !== 'core') {
+        Add_Filter_Plugin('Filter_Plugin_Zbp_CheckValidCode', 'lightning_check_captcha');
     }
 }
 
@@ -2527,11 +2909,11 @@ function ActivePlugin_Lightning()
  * 配置自愈：新版新增的配置项若库里还没有，按默认值补写一次。
  * 避免「后台显示开启、一保存却变关闭」——开关的默认值和实际存值必须一致。
  */
-function np_config_heal()
+function lightning_config_heal()
 {
     global $zbp;
     $cfg = $zbp->Config('Lightning');
-    $def = newspro_defaults();
+    $def = lightning_defaults();
     $need = false;
     foreach ($def as $k => $v) {
         if (!isset($cfg->$k)) {
@@ -2550,16 +2932,16 @@ function np_config_heal()
  * 临时关闭本次请求的验证码校验；不改动系统设置，不影响登录和文章评论的验证码。
  * 签名与日志 ID 绑定，无法被挪用到文章评论上。
  */
-function np_gb_verify_token($logid)
+function lightning_gb_verify_token($logid)
 {
     global $zbp;
     return md5('np_gb_verify|' . $zbp->guid . '|' . (int) $logid);
 }
 
-function np_gb_verify_bypass()
+function lightning_gb_verify_bypass()
 {
     global $zbp;
-    if (newspro_get('gb_verify') !== 'off') {
+    if (lightning_get('gb_verify') !== 'off') {
         return;
     }
     $act = isset($zbp->action) ? (string) $zbp->action : '';
@@ -2579,7 +2961,7 @@ function np_gb_verify_bypass()
     } elseif (isset($_POST['LogID'])) {
         $logid = (int) $_POST['LogID'];
     }
-    if ($logid <= 0 || !hash_equals(np_gb_verify_token($logid), $token)) {
+    if ($logid <= 0 || !hash_equals(lightning_gb_verify_token($logid), $token)) {
         return;
     }
     $zbp->option['ZC_COMMENT_VERIFY_ENABLE'] = false;
@@ -2592,7 +2974,7 @@ function np_gb_verify_bypass()
  */
 
 /** 生成一次性口令：时间戳 + 与站点、IP 绑定的签名 */
-function newspro_cmt_token()
+function lightning_cmt_token()
 {
     global $zbp;
     $ts = time();
@@ -2601,7 +2983,7 @@ function newspro_cmt_token()
 }
 
 /** 校验口令：30 分钟内有效、至少 1 秒后提交、签名对得上 */
-function newspro_cmt_token_ok($code)
+function lightning_cmt_token_ok($code)
 {
     global $zbp;
     if (!preg_match('~^(\d{10})-([0-9a-f]{24})$~', (string) $code, $m)) {
@@ -2620,7 +3002,7 @@ function newspro_cmt_token_ok($code)
 }
 
 /** 同 IP 限频：60 秒内最多 3 条，超出退回验证失败 */
-function newspro_cmt_rate_ok()
+function lightning_cmt_rate_ok()
 {
     $ip = (string) GetGuestIP();
     $file = rtrim(ZBP_PATH, '/\\') . '/zb_users/cache/np_cmt_rate.php';
@@ -2663,13 +3045,13 @@ function newspro_cmt_rate_ok()
 }
 
 /** 接管评论校验 */
-function newspro_check_captcha($code, $id = '', $timecompare = 'hour')
+function lightning_check_captcha($code, $id = '', $timecompare = 'hour')
 {
     global $zbp;
     if ((string) $id !== 'cmt') {
         return false;
     }
-    $mode = (string) newspro_get('cmt_verify');
+    $mode = (string) lightning_get('cmt_verify');
     if ($mode === 'off') {
         return true;
     }
@@ -2683,17 +3065,17 @@ function newspro_check_captcha($code, $id = '', $timecompare = 'hour')
     if (!empty($_POST['np_mail'])) {
         return false;
     }
-    if (!newspro_cmt_token_ok($code)) {
+    if (!lightning_cmt_token_ok($code)) {
         return false;
     }
-    return newspro_cmt_rate_ok();
+    return lightning_cmt_rate_ok();
 }
 
 /** 留言本地址：优先取后台填写，其次自动找模板为 guestbook 的页面 */
-function np_guestbook_url()
+function lightning_guestbook_url()
 {
     global $zbp;
-    $u = trim((string) newspro_get('dock_chat_url'));
+    $u = trim((string) lightning_get('dock_chat_url'));
     if ($u !== '') {
         return $u;
     }
@@ -2712,7 +3094,7 @@ function np_guestbook_url()
  * Z-Blog 的样式名取自 ZC_BLOG_CSS，新装站点默认是 default，
  * 而本主题的样式文件叫 style.css。这里自动纠正配置，避免首页无样式。
  */
-function np_css_guard()
+function lightning_css_guard()
 {
     global $zbp;
     $dir = $zbp->usersdir . 'theme/Lightning/style/';
@@ -2743,7 +3125,7 @@ function np_css_guard()
  * 留言本没有留言墙、三页没有标题区还挂着评论框。
  * 这里在模板落地前按别名/标题自动套用主题内置模板，站长什么都不用选。
  */
-function np_page_template_guard($template)
+function lightning_page_template_guard($template)
 {
     $article = $template->GetTags('article');
     if (!is_object($article) || (int) $article->Type !== 1) {
@@ -2775,30 +3157,30 @@ function np_page_template_guard($template)
  * 结果就是「文章在库里，但后台文章数、首页分页、栏目/标签计数全是 0 或 1」。
  * 首页访问时对比一次真实条数，发现不一致就整站重算一次（含分类、标签、文章评论数）。
  */
-function np_stat_guard()
+function lightning_stat_guard()
 {
     global $zbp;
 
-    $real_art = np_db_count('Post', array(array('=', 'log_Type', 0), array('=', 'log_IsTop', 0), array('=', 'log_Status', 0)));
-    $real_cmt = np_db_count('Comment', array(array('=', 'comm_IsChecking', 0)));
+    $real_art = lightning_db_count('Post', array(array('=', 'log_Type', 0), array('=', 'log_IsTop', 0), array('=', 'log_Status', 0)));
+    $real_cmt = lightning_db_count('Comment', array(array('=', 'comm_IsChecking', 0)));
 
     if ((int) $zbp->cache->normal_article_nums === $real_art && (int) $zbp->cache->all_comment_nums === $real_cmt) {
         return;
     }
 
     $zbp->cache->normal_article_nums = $real_art;
-    $zbp->cache->all_article_nums = np_db_count('Post', array(array('=', 'log_Type', 0)));
-    $zbp->cache->all_page_nums = np_db_count('Post', array(array('=', 'log_Type', 1)));
+    $zbp->cache->all_article_nums = lightning_db_count('Post', array(array('=', 'log_Type', 0)));
+    $zbp->cache->all_page_nums = lightning_db_count('Post', array(array('=', 'log_Type', 1)));
     $zbp->cache->all_comment_nums = $real_cmt;
-    $zbp->cache->check_comment_nums = np_db_count('Comment', array(array('=', 'comm_IsChecking', 1)));
-    $zbp->cache->all_member_nums = np_db_count('Member', null);
+    $zbp->cache->check_comment_nums = lightning_db_count('Comment', array(array('=', 'comm_IsChecking', 1)));
+    $zbp->cache->all_member_nums = lightning_db_count('Member', null);
     $zbp->SaveCache();
 
-    np_stat_repair_relations();
+    lightning_stat_repair_relations();
 }
 
 /** 重算分类 / 标签 / 每篇文章的评论数（只在统计兜底被触发时跑） */
-function np_stat_repair_relations()
+function lightning_stat_repair_relations()
 {
     global $zbp;
     $t = $zbp->table;
@@ -2851,7 +3233,7 @@ function np_stat_repair_relations()
 }
 
 /** 单表计数 */
-function np_db_count($table, $where)
+function lightning_db_count($table, $where)
 {
     global $zbp;
     $sql = $zbp->db->sql->Count($zbp->table[$table], array(array('COUNT', '*', 'num')), $where);
@@ -2860,7 +3242,7 @@ function np_db_count($table, $where)
 }
 
 /** 后台顶栏加「闪电主题设置」按钮（1.5.8 由左侧菜单移到顶栏） */
-function np_admin_topmenu(&$topmenus)
+function lightning_admin_topmenu(&$topmenus)
 {
     global $zbp;
     $theme = isset($zbp->option['ZC_BLOG_THEME']) ? $zbp->option['ZC_BLOG_THEME'] : $zbp->theme;
@@ -2869,7 +3251,7 @@ function np_admin_topmenu(&$topmenus)
 }
 
 /** 后台主题管理页加一个「主题设置」子入口 */
-function np_theme_submenu()
+function lightning_theme_submenu()
 {
     global $zbp;
     $theme = isset($zbp->option['ZC_BLOG_THEME']) ? $zbp->option['ZC_BLOG_THEME'] : $zbp->theme;
@@ -2883,11 +3265,11 @@ function np_theme_submenu()
  *   time（默认，主流）= 上一篇更早、下一篇更新；
  *   list            = 上一篇更新、下一篇更早（与首页从左到右的阅读顺序一致）。
  */
-function np_post_adjacent($post, $dir)
+function lightning_post_adjacent($post, $dir)
 {
     global $zbp;
     static $cache = array();
-    $mode = newspro_get('art_nav_dir') === 'list' ? 'list' : 'time';
+    $mode = lightning_get('art_nav_dir') === 'list' ? 'list' : 'time';
     $key = $post->ID . '_' . $dir . '_' . $mode;
     if (array_key_exists($key, $cache)) {
         return $cache[$key];
@@ -2915,7 +3297,7 @@ function np_post_adjacent($post, $dir)
 }
 
 /** 兜底：编译模板丢失时自动重建，避免「主题模板的编译文件不存在」白屏 */
-function np_template_guard()
+function lightning_template_guard()
 {
     global $zbp;
     $theme = isset($zbp->theme) && $zbp->theme !== '' ? $zbp->theme : '';
@@ -2931,7 +3313,7 @@ function np_template_guard()
 }
 
 /** 缓存目录统计：文件数与总字节 */
-function np_cache_stat($dir)
+function lightning_cache_stat($dir)
 {
     $n = 0;
     $size = 0;
@@ -2968,7 +3350,7 @@ function np_cache_stat($dir)
 }
 
 /** 清空缓存目录内的文件（保留目录本身），返回删除文件数 */
-function np_cache_clear($dir)
+function lightning_cache_clear($dir)
 {
     $n = 0;
     if (!is_dir($dir)) {
@@ -3006,32 +3388,32 @@ function np_cache_clear($dir)
 }
 
 /** 主题缓存目录绝对路径：cover / thumb / compiled */
-function np_cache_dir($type)
+function lightning_cache_dir($type)
 {
     global $zbp;
     if ($type === 'cover') {
-        return $zbp->usersdir . 'cache/newspro_cover/';
+        return $zbp->usersdir . 'cache/lightning_cover/';
     }
     if ($type === 'thumb') {
-        return $zbp->usersdir . 'cache/newspro_thumb/';
+        return $zbp->usersdir . 'cache/lightning_thumb/';
     }
     return $zbp->usersdir . 'cache/compiled/';
 }
 
 /** 清图片缓存（封面 + 缩略图），换图、改版式后用 */
-function np_cache_clear_images()
+function lightning_cache_clear_images()
 {
-    return np_cache_clear(np_cache_dir('cover')) + np_cache_clear(np_cache_dir('thumb'));
+    return lightning_cache_clear(lightning_cache_dir('cover')) + lightning_cache_clear(lightning_cache_dir('thumb'));
 }
 
-function np_post_prev($post)
+function lightning_post_prev($post)
 {
-    return np_post_adjacent($post, 'prev');
+    return lightning_post_adjacent($post, 'prev');
 }
 
-function np_post_next($post)
+function lightning_post_next($post)
 {
-    return np_post_adjacent($post, 'next');
+    return lightning_post_adjacent($post, 'next');
 }
 
 function UninstallPlugin_Lightning()

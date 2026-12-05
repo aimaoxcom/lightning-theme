@@ -25,6 +25,6 @@
 </header>
 <nav class="np-nav" aria-label="频道导航">
   <div class="np-nav-in">
-    <ul class="np-nav-list">{module:navbar}{if $np_tags_nav}<li><a href="{$np_tags_url}">标签云</a></li>{/if}</ul>
+    <ul class="np-nav-list">{module:navbar}{if $np_tags_nav}<li><a href="{$lightning_tags_url}">标签云</a></li>{/if}</ul>
   </div>
 </nav>

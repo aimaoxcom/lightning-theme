@@ -7,8 +7,9 @@
 <body class="np-body np-single np-view-{$type}">
 <a class="np-skip" href="#main">跳到正文</a>
 {template:topbar}
-<main id="main" class="np-wrap{if $article.Alias!='all'} np-wrap-single{/if}">
+<main id="main" class="np-wrap{if $article.Alias!='all'} np-wrap-single{/if}{if $article.Type==ZC_POST_TYPE_ARTICLE} np-wrap-post{/if}">
   {if $article.Type==ZC_POST_TYPE_ARTICLE}
+  {$np_intro_single}
   {template:post-single}
   {else}
   {template:post-page}

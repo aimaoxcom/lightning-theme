@@ -15,7 +15,7 @@
   </header>
   <div class="np-grid np-grid-4">
     {foreach $articles as $article}
-    {php}echo newspro_card_html($article, false);{/php}
+    {php}echo lightning_card_html($article, false, 'list');{/php}
     {/foreach}
   </div>
   {if !$articles}

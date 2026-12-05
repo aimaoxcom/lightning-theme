@@ -1,18 +1,19 @@
 {* Template Name:文章正文 *}
 {php}
-$np_cover = np_on('art_cover') ? newspro_cover_img($article) : '';
+$np_cover = lightning_on('art_cover') ? lightning_cover_img($article) : '';
 $np_body = (string) $article->Content;
 if ($np_cover !== '') {
-    $np_body = newspro_strip_first_image($np_body);
+    $np_body = lightning_strip_first_image($np_body);
 }
 $np_img_cls = '';
-if (np_on('art_img_shadow')) {
+if (lightning_on('art_img_shadow')) {
     $np_img_cls .= ' np-img-shadow';
 }
-if (np_on('art_img_lightbox')) {
+if (lightning_on('art_img_lightbox')) {
     $np_img_cls .= ' np-img-zoom';
 }
 {/php}
+<div class="np-post-layout">
 <article class="np-article{$np_img_cls}">
   <nav class="np-crumb">
     <a href="{$host}">首页</a><span>/</span>
@@ -46,7 +47,7 @@ if (np_on('art_img_lightbox')) {
   </footer>
   {/if}
 
-  {php}$np_has_nav = np_on('art_show_nav') && ($article->Prev || $article->Next);{/php}
+  {php}$np_has_nav = lightning_on('art_show_nav') && ($article->Prev || $article->Next);{/php}
   {if $np_has_nav}
   <nav class="np-postnav">
     {if $article.Prev}
@@ -64,6 +65,8 @@ if (np_on('art_img_lightbox')) {
   </nav>
   {/if}
 
-  {if $np_art_show_related}{php}echo newspro_related_html($article);{/php}{/if}
+  {if $np_art_show_related}{php}echo lightning_related_html($article);{/php}{/if}
   {if $np_art_show_comment}{template:comments}{/if}
 </article>
+{php}echo lightning_rank_side_html(6);{/php}
+</div>

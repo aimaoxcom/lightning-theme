@@ -5,7 +5,7 @@
 <meta name="generator" content="{$zblogphp}" />
 <meta name="renderer" content="webkit" />
 <meta name="theme-color" content="#ff6a00" />
-<meta name="robots" content="{php}$np_robots_out = (string) $np_seo_robots; if ($type == 'search' && (string) newspro_get('seo_search_noindex') === '1') { $np_robots_out = 'noindex,follow'; } if ($type == 'tag' && isset($tag) && isset($tag->Count) && (int) $tag->Count < 2) { $np_robots_out = 'noindex,follow'; } echo htmlspecialchars($np_robots_out, ENT_QUOTES, 'UTF-8');{/php}" />
+<meta name="robots" content="{php}$np_robots_out = (string) $np_seo_robots; if ($type == 'search' && (string) lightning_get('seo_search_noindex') === '1') { $np_robots_out = 'noindex,follow'; } if ($type == 'tag' && isset($tag) && isset($tag->Count) && (int) $tag->Count < 2) { $np_robots_out = 'noindex,follow'; } echo htmlspecialchars($np_robots_out, ENT_QUOTES, 'UTF-8');{/php}" />
 {if $np_favicon}{php}$np_fav_url = strpos($np_favicon, 'http') === 0 ? $np_favicon : $zbp->host . 'zb_users/theme/' . $zbp->theme . '/' . ltrim($np_favicon, '/');{/php}<link rel="icon" href="{$np_fav_url}" />{/if}
 {if $np_verify_baidu}<meta name="baidu-site-verification" content="{$np_verify_baidu}" />{/if}
 {if $np_verify_google}<meta name="google-site-verification" content="{$np_verify_google}" />{/if}
@@ -62,38 +62,38 @@ if ($type == 'category' && is_object($category) && isset($category->Count)) {
 $np_seo_map['count'] = (string) $np_count;
 if ($type == 'category' && is_object($category)) {
     $np_seo_map['cate'] = $category->Name;
-    $np_title_o = np_seo_tpl(newspro_get('seo_cat_title'), $np_seo_map);
+    $np_title_o = lightning_seo_tpl(lightning_get('seo_cat_title'), $np_seo_map);
 } elseif (($type == 'article' || $type == 'page') && is_object($article)) {
     $np_seo_map['title'] = $article->Title;
-    $np_seo_map['cate'] = newspro_cat_name($article);
-    $np_title_o = np_seo_tpl(newspro_get('seo_art_title'), $np_seo_map);
+    $np_seo_map['cate'] = lightning_cat_name($article);
+    $np_title_o = lightning_seo_tpl(lightning_get('seo_art_title'), $np_seo_map);
 } elseif ($type == 'tag' && is_object($tag)) {
     $np_seo_map['tag'] = $tag->Name;
-    $np_title_o = np_seo_tpl(newspro_get('seo_tag_title'), $np_seo_map);
+    $np_title_o = lightning_seo_tpl(lightning_get('seo_tag_title'), $np_seo_map);
 } elseif ($type == 'search') {
-    $np_title_o = np_seo_tpl(newspro_get('seo_search_title'), $np_seo_map);
+    $np_title_o = lightning_seo_tpl(lightning_get('seo_search_title'), $np_seo_map);
 } elseif ($type == 'author' && $np_author_name !== '') {
-    $np_title_o = np_seo_tpl(newspro_get('seo_author_title'), $np_seo_map);
+    $np_title_o = lightning_seo_tpl(lightning_get('seo_author_title'), $np_seo_map);
 } elseif ($type == 'date' && $np_date_txt !== '') {
-    $np_title_o = np_seo_tpl(newspro_get('seo_date_title'), $np_seo_map);
+    $np_title_o = lightning_seo_tpl(lightning_get('seo_date_title'), $np_seo_map);
 }
 // 分页后缀：可自定义模板，含 {n}
 if ($np_title_o !== '' && !empty($page) && $page != '1') {
-    $np_pager = np_seo_tpl(newspro_get('seo_pager_title'), array('n' => $page, 'site' => $name, 'sep' => $np_sep));
+    $np_pager = lightning_seo_tpl(lightning_get('seo_pager_title'), array('n' => $page, 'site' => $name, 'sep' => $np_sep));
     if ($np_pager === '') {
         $np_pager = '第' . $page . '页';
     }
     $np_title_o .= ' ' . $np_pager;
 }
 // 非文章页描述统一截断长度
-$np_desc_len = (int) newspro_get('seo_desc_len');
+$np_desc_len = (int) lightning_get('seo_desc_len');
 if ($np_desc_len <= 0) {
     $np_desc_len = 160;
 }
 // 分页描述后缀（留空则不追加）
 $np_pager_desc_t = '';
 if (!empty($page) && $page != '1') {
-    $np_pager_desc_t = np_seo_tpl(newspro_get('seo_pager_desc'), array('n' => $page, 'site' => $name));
+    $np_pager_desc_t = lightning_seo_tpl(lightning_get('seo_pager_desc'), array('n' => $page, 'site' => $name));
 }
 // 标签页 / 搜索页 / 作者页 / 日期页描述
 $np_tag_desc_e = '';
@@ -101,28 +101,28 @@ $np_search_desc_e = '';
 $np_author_desc_e = '';
 $np_date_desc_e = '';
 if ($type == 'tag' && is_object($tag)) {
-    $np_tag_desc = np_seo_tpl(newspro_get('seo_tag_desc'), $np_seo_map);
+    $np_tag_desc = lightning_seo_tpl(lightning_get('seo_tag_desc'), $np_seo_map);
     if ($np_tag_desc === '') {
         $np_tag_desc = $tag->Name . '标签下的最新内容与更新。';
     }
     $np_tag_desc_e = htmlspecialchars(mb_substr($np_tag_desc . $np_pager_desc_t, 0, $np_desc_len, 'UTF-8'), ENT_QUOTES, 'UTF-8');
 }
 if ($type == 'search') {
-    $np_search_desc = np_seo_tpl(newspro_get('seo_search_desc'), $np_seo_map);
+    $np_search_desc = lightning_seo_tpl(lightning_get('seo_search_desc'), $np_seo_map);
     if ($np_search_desc === '') {
         $np_search_desc = $np_q !== '' ? '关于「' . $np_q . '」的搜索结果。' : '站内搜索结果。';
     }
     $np_search_desc_e = htmlspecialchars(mb_substr($np_search_desc . $np_pager_desc_t, 0, $np_desc_len, 'UTF-8'), ENT_QUOTES, 'UTF-8');
 }
 if ($type == 'author' && $np_author_name !== '') {
-    $np_author_desc = np_seo_tpl(newspro_get('seo_author_desc'), $np_seo_map);
+    $np_author_desc = lightning_seo_tpl(lightning_get('seo_author_desc'), $np_seo_map);
     if ($np_author_desc === '') {
         $np_author_desc = $np_author_name . '发布的全部内容。';
     }
     $np_author_desc_e = htmlspecialchars(mb_substr($np_author_desc . $np_pager_desc_t, 0, $np_desc_len, 'UTF-8'), ENT_QUOTES, 'UTF-8');
 }
 if ($type == 'date' && $np_date_txt !== '') {
-    $np_date_desc = np_seo_tpl(newspro_get('seo_date_desc'), $np_seo_map);
+    $np_date_desc = lightning_seo_tpl(lightning_get('seo_date_desc'), $np_seo_map);
     if ($np_date_desc === '') {
         $np_date_desc = $np_date_txt . '归档的内容列表。';
     }
@@ -133,27 +133,27 @@ if ($type == 'date' && $np_date_txt !== '') {
 {php}
 $np_kw = $np_seo_home_keys;
 if ($type == 'category' && is_object($category)) {
-    $np_kw = np_seo_tpl(newspro_get('seo_cat_keys'), array('cate' => $category->Name, 'site' => $name));
+    $np_kw = lightning_seo_tpl(lightning_get('seo_cat_keys'), array('cate' => $category->Name, 'site' => $name));
     if ($np_kw === '') {
         $np_kw = $category->Name . ',' . $category->Name . '最新内容';
     }
 } elseif ($type == 'tag' && is_object($tag)) {
-    $np_kw = np_seo_tpl(newspro_get('seo_tag_keys'), array('tag' => $tag->Name, 'site' => $name));
+    $np_kw = lightning_seo_tpl(lightning_get('seo_tag_keys'), array('tag' => $tag->Name, 'site' => $name));
     if ($np_kw === '') {
         $np_kw = $tag->Name . ',' . $tag->Name . '相关内容';
     }
 } elseif ($type == 'search') {
-    $np_kw = np_seo_tpl(newspro_get('seo_search_keys'), $np_seo_map);
+    $np_kw = lightning_seo_tpl(lightning_get('seo_search_keys'), $np_seo_map);
     if ($np_kw === '') {
         $np_kw = $np_q;
     }
 } elseif ($type == 'author' && $np_author_name !== '') {
-    $np_kw = np_seo_tpl(newspro_get('seo_author_keys'), $np_seo_map);
+    $np_kw = lightning_seo_tpl(lightning_get('seo_author_keys'), $np_seo_map);
     if ($np_kw === '') {
         $np_kw = $np_author_name;
     }
 } elseif ($type == 'date' && $np_date_txt !== '') {
-    $np_kw = np_seo_tpl(newspro_get('seo_date_keys'), $np_seo_map);
+    $np_kw = lightning_seo_tpl(lightning_get('seo_date_keys'), $np_seo_map);
     if ($np_kw === '') {
         $np_kw = $np_date_txt;
     }
@@ -169,9 +169,9 @@ if ($type == 'category' && is_object($category)) {
     $np_kw_list = array_values(array_unique($np_kw_list));
     $np_kw = mb_substr(implode(',', $np_kw_list), 0, 180, 'UTF-8');
     $np_kw_tags = implode(',', array_slice($np_kw_list, 0, max(0, count($np_kw_list) - 2)));
-    $np_kw_tpl = np_seo_tpl(newspro_get('seo_art_keys'), array(
+    $np_kw_tpl = lightning_seo_tpl(lightning_get('seo_art_keys'), array(
         'tags' => $np_kw_tags,
-        'cate' => newspro_cat_name($article),
+        'cate' => lightning_cat_name($article),
         'title' => $article->Title,
         'site' => $name,
     ));
@@ -179,7 +179,7 @@ if ($type == 'category' && is_object($category)) {
         $np_kw = mb_substr($np_kw_tpl, 0, 180, 'UTF-8');
     }
 }
-$np_kw = np_kw_final($np_kw);
+$np_kw = lightning_kw_final($np_kw);
 {/php}
 {if $np_kw}<meta name="keywords" content="{php}echo htmlspecialchars($np_kw, ENT_QUOTES, 'UTF-8');{/php}" />{/if}
 {if $type=='index'&&$page=='1'}
@@ -202,11 +202,11 @@ $np_kw = np_kw_final($np_kw);
 {if $type=='article'||$type=='page'}
 {php}
 $np_art_desc = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $article->Intro)));
-$np_len = (int) newspro_get('seo_art_desc_len');
+$np_len = (int) lightning_get('seo_art_desc_len');
 if ($np_len <= 0) {
     $np_len = 120;
 }
-$np_mode = (string) newspro_get('seo_art_desc_mode');
+$np_mode = (string) lightning_get('seo_art_desc_mode');
 if ($np_mode === '') {
     $np_mode = 'auto';
 }
@@ -223,7 +223,7 @@ if ($np_mode === 'content') {
     }
 }
 $np_art_desc_e = htmlspecialchars($np_art_desc, ENT_QUOTES, 'UTF-8');
-$np_art_img = newspro_cover_img($article);
+$np_art_img = lightning_cover_img($article);
 {/php}
 <meta name="description" content="{$np_art_desc_e}" />
 {if $np_seo_og}
@@ -243,7 +243,7 @@ $np_cat_desc = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $category->I
 if ($np_cat_desc === '') {
     $np_cat_desc = $category->Name . '栏目的最新内容与更新。';
 }
-$np_cat_desc_t = np_seo_tpl(newspro_get('seo_cat_desc'), array('cate' => $category->Name, 'site' => $name, 'count' => (string) $np_count));
+$np_cat_desc_t = lightning_seo_tpl(lightning_get('seo_cat_desc'), array('cate' => $category->Name, 'site' => $name, 'count' => (string) $np_count));
 if ($np_cat_desc_t !== '') {
     $np_cat_desc = $np_cat_desc_t;
 }
@@ -349,7 +349,7 @@ if (isset($type) && $type == 'article') {
     $np_ld['url'] = $zbp->host;
 }
 if (isset($article) && $article) {
-    $np_cover = newspro_cover_img($article);
+    $np_cover = lightning_cover_img($article);
     if ($np_cover !== '') {
         $np_ld['image'] = $np_cover;
     }
@@ -398,7 +398,7 @@ if (isset($type) && $type == 'category' && is_object($category)) {
 } elseif (isset($type) && ($type == 'article' || $type == 'page') && is_object($article)) {
     $np_crumbs[] = array('@type' => 'ListItem', 'position' => count($np_crumbs) + 1, 'name' => $article->Title, 'item' => $article->Url);
 }
-if (count($np_crumbs) > 1 && (string) newspro_get('seo_breadcrumb') === '1') {
+if (count($np_crumbs) > 1 && (string) lightning_get('seo_breadcrumb') === '1') {
     $np_i = 0;
     foreach ($np_crumbs as &$np_c) {
         $np_i++;
@@ -424,7 +424,23 @@ if (!is_file($np_css_dir . $np_css . '.css')) {
     }
 }
 {/php}
-<link rel="stylesheet" href="{$host}zb_users/theme/{$theme}/style/{$np_css}.css?{$themeinfo['modified']}" type="text/css" media="all" />
+<link rel="stylesheet" href="{$host}zb_users/theme/{$theme}/style/{$np_css}.css?{$themeinfo['modified']}" />
+{php}
+$np_sep_style = (string) lightning_get('sep_style');
+$np_sep_gap = (int) lightning_get('sep_gap');
+if ($np_sep_gap <= 0) {
+    $np_sep_gap = 48;
+}
+$np_sep_pad = (int) round($np_sep_gap * 0.62);
+$np_sep_border = 'border-top:2px dashed var(--line);';
+if ($np_sep_style === 'none') {
+    $np_sep_border = 'border-top:0;';
+} elseif ($np_sep_style === 'line') {
+    $np_sep_border = 'border-top:1px solid var(--line);';
+}
+echo '<style>.np-sec+.np-sec{margin-top:' . $np_sep_gap . 'px;padding-top:' . $np_sep_pad . 'px;' . $np_sep_border
+    . '}@media (max-width:760px){.np-sec+.np-sec{margin-top:' . (int) round($np_sep_gap * 0.72) . 'px;padding-top:' . (int) round($np_sep_pad * 0.72) . 'px}}</style>';
+{/php}
 <script src="{$host}zb_system/script/jquery-latest.min.js?v={$version}"></script>
 <script src="{$host}zb_system/script/zblogphp.js?v={$version}"></script>
 <script src="{$host}zb_system/script/c_html_js_add.php?{if isset($html_js_hash)}hash={$html_js_hash}&{/if}v={$version}"></script>
