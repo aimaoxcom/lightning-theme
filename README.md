@@ -1,6 +1,6 @@
 # 闪电 Lightning
 
-一个面向 Z-BlogPHP 1.7 的中文内容门户主题：白底橙调、卡片信息流、首页轮播 + 热门榜 + 栏目聚合，支持夜间模式与移动端。版本 2.1.3。
+一个面向 Z-BlogPHP 1.7 的中文内容门户主题：白底橙调、卡片信息流、首页轮播 + 热门榜 + 栏目聚合，支持夜间模式与移动端。版本 2.1.4。
 
 ## 一、安装
 
@@ -132,7 +132,7 @@
 Lightning/
 ├── include.php              主题核心：配置、缩略图、首页区块、分页、三页工具
 ├── main.php                 后台「闪电主题设置」面板
-├── theme.xml                主题声明（版本 2.1.3）
+├── theme.xml                主题声明（版本 2.1.4）
 ├── README.md
 ├── template/                前台模板（首页/列表/文章/页面/搜索/标签云/留言本/404）
 ├── style/style.css          全站样式（含夜间与响应式）
@@ -161,8 +161,8 @@ Lightning/
 3. 打标签发版：
 
 ```bash
-git tag v2.1.3
-git push origin v2.1.3
+git tag v2.1.4
+git push origin v2.1.4
 ```
 
 推送标签后 release 工作流会打包并创建 Release，`.zba` 挂在 Release 附件里，同时在 Actions 运行页的 Artifacts 里留一份。
