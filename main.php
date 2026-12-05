@@ -51,6 +51,53 @@ function lightning_sub_prev_url($p, $theme_url)
     return $theme_url . ltrim(lightning_webp_swap($p), '/');
 }
 
+/* 后台页共用的小片段模板：统一 nowdoc + 填充，避免零散 echo 拼接 */
+$np_t_msg_ok = <<<'HTML'
+<div class="np-note ok">{msg}</div>
+HTML;
+$np_t_div_end = <<<'HTML'
+</div>
+HTML;
+$np_t_details_end = <<<'HTML'
+</details>
+HTML;
+$np_t_option = <<<'HTML'
+<option value="{v}"{sel}>{label}</option>
+HTML;
+$np_t_grp_head = <<<'HTML'
+<div class="np-grp{tone}"><div class="np-grp-h"><b>{label}</b>{help}</div>
+HTML;
+$np_t_grp_help = <<<'HTML'
+<span>{help}</span>
+HTML;
+$np_t_subs_box = <<<'HTML'
+<div class="np-subs">{items}</div>
+HTML;
+$np_t_sub_btn = <<<'HTML'
+<button type="button" class="np-sub{on}" data-sub="{key}">{title}{dot}</button>
+HTML;
+$np_t_subpane = <<<'HTML'
+<div class="np-subpane{on}" data-sub="{sub}">
+HTML;
+$np_t_subtip = <<<'HTML'
+<div class="np-subtip"><b>默认已优化</b><span>{tip}</span></div>
+HTML;
+$np_t_adv_open = <<<'HTML'
+<details class="np-adv"><summary><span>进阶设置</span><span class="np-adv-n">{n} 项</span><span class="np-adv-hint">点开可调</span></summary>
+HTML;
+$np_t_sm_entry = <<<'HTML'
+<div><b>入口</b> <a href="{u}" target="_blank">{u}</a> <button type="button" class="np-copy" data-copy="{u}">复制</button></div>
+HTML;
+$np_t_sm_shard = <<<'HTML'
+<div><a href="{u}" target="_blank">{u}</a> <button type="button" class="np-copy" data-copy="{u}">复制</button></div>
+HTML;
+$np_t_sm_note = <<<'HTML'
+<div class="np-note">还没有生成过站点地图</div>
+HTML;
+$np_t_ad_demo = <<<'HTML'
+<div class="np-il-87f40b"><span class="np-il-dbe070">{name} · {size}</span><span class="np-il-04b6ab">占位示例，可直接替换为真实广告代码</span></div>
+HTML;
+
 /* ---------------- 图片上传 / 删除 / 站点地图（AJAX） ---------------- */
 if (isset($_POST['np_ajax']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json; charset=utf-8');
@@ -1172,7 +1219,7 @@ require ZBP_PATH . 'zb_system/admin/admin_top.php';
 <form class="np-set" id="npForm" method="post" action="" enctype="multipart/form-data">
 <input type="hidden" name="csrfToken" value="<?php echo lightning_h($zbp->GetCSRFToken()); ?>">
 <input type="hidden" name="np_save" value="1">
-<?php if ($msg !== '') { echo '<div class="np-note ok">' . lightning_h($msg) . '</div>'; } ?>
+<?php if ($msg !== '') { echo lightning_mold($np_t_msg_ok, array('msg' => lightning_h($msg))); } ?>
 
 <div class="np-pane is-on" data-pane="overview">
   <div class="np-g"><h3>概览</h3><div class="np-c">
@@ -1220,11 +1267,12 @@ $np_ad_demo = array(
     'ad_art_bottom' => array('c' => '#eb2f96', 'bg' => '#ffeaf5', 'h' => 250, 'name' => '文章底部 · 文章页',            'size' => '800×250'),
     'ad_foot'       => array('c' => '#d48806', 'bg' => '#fff8e6', 'h' => 90,  'name' => '页脚上方 · 全站',              'size' => '1200×90'),
 );
+$np_t_ad_demo = <<<'HTML'
+<div class="np-il-87f40b"><span class="np-il-dbe070">{name} · {size}</span><span class="np-il-04b6ab">占位示例，可直接替换为真实广告代码</span></div>
+HTML;
 $np_ad_demo_code = array();
 foreach ($np_ad_demo as $dk => $dm) {
-    $np_ad_demo_code[$dk] = '<div class="np-il-87f40b">'
-        . '<span class="np-il-dbe070">' . $dm['name'] . ' · ' . $dm['size'] . '</span>'
-        . '<span class="np-il-04b6ab">占位示例，可直接替换为真实广告代码</span></div>';
+    $np_ad_demo_code[$dk] = lightning_mold($np_t_ad_demo, array('name' => $dm['name'], 'size' => $dm['size']));
 }
 ?>
 <?php foreach ($tabs as $tk => $tab) { ?>
@@ -1275,23 +1323,25 @@ foreach ($np_ad_demo as $dk => $dm) {
     $np_subs = isset($tab['sub']) ? (array) $tab['sub'] : array();
     $np_sub_cur = '';
     if ($np_subs) {
-        echo '<div class="np-subs">';
+        $np_sub_items = '';
         $np_sub_i = 0;
         foreach ($np_subs as $sk => $sv) {
-            echo '<button type="button" class="np-sub' . ($np_sub_i === 0 ? ' is-on' : '') . '" data-sub="' . lightning_h($sk) . '">'
-                . lightning_h($sv['title'])
-                . ($sk === 'base' ? '' : '<i class="np-subdot"></i>')
-                . '</button>';
+            $np_sub_items .= lightning_mold($np_t_sub_btn, array(
+                'on'    => $np_sub_i === 0 ? ' is-on' : '',
+                'key'   => lightning_h($sk),
+                'title' => lightning_h($sv['title']),
+                'dot'   => $sk === 'base' ? '' : '<i class="np-subdot"></i>',
+            ));
             $np_sub_i++;
         }
-        echo '</div>';
+        echo lightning_mold($np_t_subs_box, array('items' => $np_sub_items));
     }
     foreach ($tab['fields'] as $k => $f) {
         $t = $f['t'];
         if ($t === 'pages') {
             $np_tone = !empty($f['tone']) ? ' np-grp-' . preg_replace('/[^a-z]/', '', (string) $f['tone']) : '';
-            echo '<div class="np-grp' . $np_tone . '"><div class="np-grp-h"><b>' . lightning_h($f['label']) . '</b>'
-                . (!empty($f['help']) ? '<span>' . lightning_h($f['help']) . '</span>' : '') . '</div>';
+            $np_grp_help = !empty($f['help']) ? lightning_mold($np_t_grp_help, array('help' => lightning_h($f['help']))) : '';
+            echo lightning_mold($np_t_grp_head, array('tone' => $np_tone, 'label' => lightning_h($f['label']), 'help' => $np_grp_help));
             ?>
           <ul class="np-pages-list">
             <?php foreach (lightning_footer_page_defs() as $np_nm => $np_al) { $np_pg = lightning_footer_find_page($np_al, $np_nm); ?>
@@ -1312,7 +1362,7 @@ foreach ($np_ad_demo as $dk => $dm) {
             <span class="np-help np-il-1386d5" id="npPageSeedLog"></span>
           </div>
             <?php
-            echo '</div>';
+            echo $np_t_div_end;
             continue;
         }
         if ($t === 'seed') {
@@ -1333,32 +1383,37 @@ foreach ($np_ad_demo as $dk => $dm) {
         // 分组框：把同一组开关框起来，和上面的字段区分开
         if ($t === 'group_begin') {
             $np_tone = !empty($f['tone']) ? ' np-grp-' . preg_replace('/[^a-z]/', '', (string) $f['tone']) : '';
-            echo '<div class="np-grp' . $np_tone . '"><div class="np-grp-h"><b>' . lightning_h($f['label']) . '</b>'
-                . (!empty($f['help']) ? '<span>' . lightning_h($f['help']) . '</span>' : '') . '</div>';
+            $np_grp_help = !empty($f['help']) ? lightning_mold($np_t_grp_help, array('help' => lightning_h($f['help']))) : '';
+            echo lightning_mold($np_t_grp_head, array('tone' => $np_tone, 'label' => lightning_h($f['label']), 'help' => $np_grp_help));
             continue;
         }
         if ($t === 'group_end') {
-            echo '</div>';
+            echo $np_t_div_end;
             continue;
         }
         $val = lightning_v($cfg, $def, $k);
         $np_sub_g = isset($f['g']) ? $f['g'] : '';
         if ($np_subs && $np_sub_g !== '' && $np_sub_g !== $np_sub_cur) {
-            if ($np_sub_cur !== '') { echo '</div>'; }
+            if ($np_sub_cur !== '') {
+                echo $np_t_div_end;
+            }
             $np_sv = isset($np_subs[$np_sub_g]) ? $np_subs[$np_sub_g] : array('title' => $np_sub_g, 'tip' => '');
-            echo '<div class="np-subpane' . ($np_sub_cur === '' ? ' is-on' : '') . '" data-sub="' . lightning_h($np_sub_g) . '">';
+            echo lightning_mold($np_t_subpane, array(
+                'on'  => $np_sub_cur === '' ? ' is-on' : '',
+                'sub' => lightning_h($np_sub_g),
+            ));
             if ($np_sub_g !== 'base' && !empty($np_sv['tip'])) {
-                echo '<div class="np-subtip"><b>默认已优化</b><span>' . lightning_h($np_sv['tip']) . '</span></div>';
+                echo lightning_mold($np_t_subtip, array('tip' => lightning_h($np_sv['tip'])));
             }
             $np_sub_cur = $np_sub_g;
         }
         $np_is_adv = in_array($k, $np_adv, true);
         if ($np_is_adv && !$np_adv_open) {
-            echo '<details class="np-adv"><summary><span>进阶设置</span><span class="np-adv-n">' . count($np_adv) . ' 项</span><span class="np-adv-hint">点开可调</span></summary>';
+            echo lightning_mold($np_t_adv_open, array('n' => count($np_adv)));
             $np_adv_open = true;
         }
         if (!$np_is_adv && $np_adv_open && !$np_adv_closed) {
-            echo '</details>';
+            echo $np_t_details_end;
             $np_adv_closed = true;
         }
         ?>
@@ -1370,7 +1425,7 @@ foreach ($np_ad_demo as $dk => $dm) {
           <label class="np-sw"><input type="checkbox" name="np_<?php echo $k; ?>" value="1" data-np-cb="<?php echo $k; ?>"<?php echo $val === '1' ? ' checked' : ''; ?>> 开启</label>
         <?php } elseif ($t === 'select') { ?>
           <select class="np-in" name="np_<?php echo $k; ?>">
-            <?php foreach ($f['options'] as $ov => $ol) { echo '<option value="' . lightning_h($ov) . '"' . ($val === $ov ? ' selected' : '') . '>' . lightning_h($ol) . '</option>'; } ?>
+            <?php foreach ($f['options'] as $ov => $ol) { echo lightning_mold($np_t_option, array('v' => lightning_h($ov), 'sel' => $val === $ov ? ' selected' : '', 'label' => lightning_h($ol))); } ?>
           </select>
         <?php } elseif ($t === 'urls') { ?>
           <div class="np-il-6d5673" id="npSubRows">
@@ -1413,7 +1468,7 @@ foreach ($np_ad_demo as $dk => $dm) {
                 <span class="np-ord np-il-ced524">≡</span>
                 <select class="np-il-ad96b6" name="np_cat_id[]">
                   <option value="0">选择分类…</option>
-                  <?php foreach ($cate_options as $cid => $clabel) { echo '<option value="' . $cid . '"' . ((int) $r['id'] === $cid ? ' selected' : '') . '>' . lightning_h($clabel) . '</option>'; } ?>
+                  <?php foreach ($cate_options as $cid => $clabel) { echo lightning_mold($np_t_option, array('v' => $cid, 'sel' => (int) $r['id'] === $cid ? ' selected' : '', 'label' => lightning_h($clabel))); } ?>
                 </select>
                 <input class="np-il-168e84" type="text" name="np_cat_title[]" value="<?php echo lightning_h($r['title']); ?>" placeholder="自定义标题（留空用分类名）">
                 <button type="button" class="np-btn ghost" data-np-up-row>上移</button>
@@ -1492,7 +1547,7 @@ foreach ($np_ad_demo as $dk => $dm) {
                 <span class="np-thumb" style="<?php echo $np_lc !== '' ? 'background-image:url(' . lightning_h($np_lc) . ')' : ''; ?>"></span>
                 <select class="np-il-d757dd" name="np_lead_zone[]">
                   <option value="">选择区块…</option>
-                  <?php foreach ($lead_zone_opts as $zk => $zl) { echo '<option value="' . lightning_h($zk) . '"' . ($r['zone'] === $zk ? ' selected' : '') . '>' . lightning_h($zl) . '</option>'; } ?>
+                  <?php foreach ($lead_zone_opts as $zk => $zl) { echo lightning_mold($np_t_option, array('v' => lightning_h($zk), 'sel' => $r['zone'] === $zk ? ' selected' : '', 'label' => lightning_h($zl))); } ?>
                 </select>
                 <input class="np-il-3658d0" type="text" name="np_lead_aid[]" value="<?php echo $r['aid'] > 0 ? (int) $r['aid'] : ''; ?>" placeholder="文章 ID">
                 <input class="np-il-83713f" type="text" name="np_lead_cover[]" value="<?php echo lightning_h($r['cover']); ?>" placeholder="封面地址（可空）" data-np-lead-cover>
@@ -1567,10 +1622,10 @@ foreach ($np_ad_demo as $dk => $dm) {
     <?php } ?>
     <?php }
     if ($np_subs && $np_sub_cur !== '') {
-        echo '</div>';
+        echo $np_t_div_end;
     }
     if ($np_adv_open && !$np_adv_closed) {
-        echo '</details>';
+        echo $np_t_details_end;
     } ?>
 <?php if ($tk === 'tags') { ?>
       <div class="np-r">
@@ -1674,7 +1729,7 @@ foreach ($np_ad_demo as $dk => $dm) {
       </div></div>
       <div class="np-r"><div class="np-l">显示范围</div><div class="np-f">
         <select class="np-in" name="np_friend_scope">
-          <?php $fs = lightning_v($cfg, $def, 'friend_scope'); foreach (array('all' => '全站（每页都有）', 'index' => '仅首页') as $sv => $sl) { echo '<option value="' . $sv . '"' . ($fs === $sv ? ' selected' : '') . '>' . $sl . '</option>'; } ?>
+          <?php $fs = lightning_v($cfg, $def, 'friend_scope'); foreach (array('all' => '全站（每页都有）', 'index' => '仅首页') as $sv => $sl) { echo lightning_mold($np_t_option, array('v' => $sv, 'sel' => $fs === $sv ? ' selected' : '', 'label' => $sl)); } ?>
         </select>
         <div class="np-help">选「全站」时，文章页、栏目页、单页底部都会输出同一块友链</div>
       </div></div>
@@ -1689,7 +1744,7 @@ foreach ($np_ad_demo as $dk => $dm) {
       </div></div>
       <div class="np-r"><div class="np-l">取不到时</div><div class="np-f">
         <select class="np-in" name="np_friend_icon_fb">
-          <?php $np_fb = lightning_v($cfg, $def, 'friend_icon_fb'); foreach (array('letter' => '显示域名首字母（推荐）', 'none' => '什么都不显示，只留文字') as $fv => $fl) { echo '<option value="' . $fv . '"' . ($np_fb === $fv ? ' selected' : '') . '>' . $fl . '</option>'; } ?>
+          <?php $np_fb = lightning_v($cfg, $def, 'friend_icon_fb'); foreach (array('letter' => '显示域名首字母（推荐）', 'none' => '什么都不显示，只留文字') as $fv => $fl) { echo lightning_mold($np_t_option, array('v' => $fv, 'sel' => $np_fb === $fv ? ' selected' : '', 'label' => $fl)); } ?>
         </select>
         <div class="np-help">首字母方块按域名生成固定颜色，同一网站在任何页面颜色一致</div>
       </div></div>
@@ -1715,7 +1770,7 @@ foreach ($np_ad_demo as $dk => $dm) {
     <div class="np-c">
       <div class="np-r"><div class="np-l">生成范围</div><div class="np-f">
         <select class="np-in" id="npSmSpan" name="np_sm_span">
-          <?php $sp = lightning_v($cfg, $def, 'sm_span'); foreach (array('day' => '最近 1 天', 'week' => '最近 7 天', 'month' => '最近 30 天', 'all' => '全站全部生成') as $ov => $ol) { echo '<option value="' . $ov . '"' . ($sp === $ov ? ' selected' : '') . '>' . $ol . '</option>'; } ?>
+          <?php $sp = lightning_v($cfg, $def, 'sm_span'); foreach (array('day' => '最近 1 天', 'week' => '最近 7 天', 'month' => '最近 30 天', 'all' => '全站全部生成') as $ov => $ol) { echo lightning_mold($np_t_option, array('v' => $ov, 'sel' => $sp === $ov ? ' selected' : '', 'label' => $ol)); } ?>
         </select>
         <div class="np-help">建议日常生成「最近 1 天」，每周一次「最近 7 天」，内容多时定期跑「全站全部生成」</div>
       </div></div>
@@ -1751,14 +1806,14 @@ foreach ($np_ad_demo as $dk => $dm) {
           if ($sm_shards) {
               if ($sm_entry !== '') {
                   $u = lightning_site_host() . $sm_entry;
-                  echo '<div><b>入口</b> <a href="' . lightning_h($u) . '" target="_blank">' . lightning_h($u) . '</a> <button type="button" class="np-copy" data-copy="' . lightning_h($u) . '">复制</button></div>';
+                  echo lightning_mold($np_t_sm_entry, array('u' => lightning_h($u)));
               }
               foreach ($sm_shards as $sf) {
                   $u = lightning_site_host() . basename($sf);
-                  echo '<div><a href="' . lightning_h($u) . '" target="_blank">' . lightning_h($u) . '</a> <button type="button" class="np-copy" data-copy="' . lightning_h($u) . '">复制</button></div>';
+                  echo lightning_mold($np_t_sm_shard, array('u' => lightning_h($u)));
               }
           } else {
-              echo '<div class="np-note">还没有生成过站点地图</div>';
+              echo $np_t_sm_note;
           }
           ?>
         </div>
