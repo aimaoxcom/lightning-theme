@@ -1,0 +1,31 @@
+name: lint
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: 代码规范检查
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: 运行 zbp-app-lint
+        uses: wdssmq/zbp-app-lint@v1
+        with:
+          path: "."
+          mode: "check"
+          eslint: "true"
+          php: "true"
+          changed-only: "false"
