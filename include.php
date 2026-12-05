@@ -68,8 +68,8 @@ function newspro_defaults()
         'friend_title'      => '友情链接',
         'friend_links'      => '',
         'friend_scope'      => 'all',  // 显示范围：all=全站 / index=仅首页
-        'friend_icon'       => '1',    // 友链显示对方网站图标
-        'friend_icon_api'   => 'https://favicon.im/{host}', // {host} 会被替换成域名；留空则直连对方 /favicon.ico
+        'friend_icon'       => '0',    // 友链显示对方网站图标（默认关，避免引用外站资源）
+        'friend_icon_api'   => '',     // 图标接口，{host} 会被替换成域名；留空则直连对方 /favicon.ico
         'friend_icon_fb'    => 'letter', // 取不到图标时：letter=域名首字母 / none=不显示
         'footer_about'      => '',
         'footer_nav'        => '',
@@ -906,9 +906,9 @@ function newspro_rank_html()
 }
 
 /**
- * 友链图标（2.0.7）
- * 图片由第三方图标接口按域名实时返回，不占用本站空间；
- * 加载失败时按设置回退成「域名首字母」彩色方块，或整块隐藏，避免红叉。
+ * 友链图标（2.0.7 / 2.1.0 起默认关闭）
+ * 默认不显示图标，需要时可在后台开启，并可指定图标接口；
+ * 接口留空则直连对方站点，加载失败时按设置回退成「域名首字母」彩色方块，避免红叉。
  */
 function newspro_favicon_html($url)
 {

@@ -1357,11 +1357,11 @@ foreach ($np_ad_demo as $dk => $dm) {
       <div class="np-r"><div class="np-l">网站图标</div><div class="np-f">
         <input type="hidden" name="np_friend_icon" value="0">
         <label class="np-sw"><input type="checkbox" name="np_friend_icon" value="1" data-np-cb="friend_icon"<?php echo npv($cfg, $def, 'friend_icon') === '1' ? ' checked' : ''; ?>> 显示</label>
-        <div class="np-help">自动读取对方网站的图标，图片在线取，不存放在本站、不占空间；浏览器拿不到时按下面「取不到时」兜底</div>
+        <div class="np-help">在友链文字前显示对方网站图标；开启后会向对方域名（或下面指定的接口）请求一张图片，介意加载速度可保持关闭</div>
       </div></div>
       <div class="np-r"><div class="np-l">图标来源</div><div class="np-f">
-        <input class="np-in" type="text" name="np_friend_icon_api" value="<?php echo nph(npv($cfg, $def, 'friend_icon_api')); ?>" placeholder="https://favicon.im/{host}">
-        <div class="np-help">{host} 会替换成对方域名；默认用 favicon.im 这个公共接口，想换服务改成自己的地址即可；留空则直连对方网站的 /favicon.ico</div>
+        <input class="np-in" type="text" name="np_friend_icon_api" value="<?php echo nph(npv($cfg, $def, 'friend_icon_api')); ?>" placeholder="留空 = 直连对方网站的 /favicon.ico">
+        <div class="np-help">{host} 会替换成对方域名；留空则直连对方网站的 /favicon.ico，也可以填自己搭的图标服务地址</div>
       </div></div>
       <div class="np-r"><div class="np-l">取不到时</div><div class="np-f">
         <select class="np-in" name="np_friend_icon_fb">
