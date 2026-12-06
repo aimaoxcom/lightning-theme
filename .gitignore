@@ -3,4 +3,5 @@
 _tmp/
 .svn/
 *.log
+.php-cs-fixer.cache
 Thumbs.db
