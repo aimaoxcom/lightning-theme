@@ -140,15 +140,15 @@ function lightning_defaults()
         'today_title_alt'   => '近期速览',
         'today_urls'        => '',     // 今日速览手选文章（每行一个网址）；留空自动取最新
         'picks_row'         => '1',    // 精选区用横排卡（图左文右）
-        'intro_on_index'    => '0',    // 站点介绍条：首页
-        'intro_on_cat'      => '0',    // 站点介绍条：栏目页（导航下方）
-        'intro_on_single'   => '0',    // 站点介绍条：内容页（导航下方）
-        'intro_title'       => '一款给认真写字的人做的 Z-Blog 主题',
-        'intro_text'        => 'Lightning 不靠堆动效取胜：头图、精选、分区、最新流四层信息按重要性往下排，零外部依赖，参数都在后台。装好即可用，想改也不用碰代码。',
-        'intro_btn1_t'      => '看看主题介绍',
-        'intro_btn1_u'      => '/lightning.html',
-        'intro_btn2_t'      => '使用说明',
-        'intro_btn2_u'      => '/docs.html',
+        'intro_on_index'    => '1',    // 站点介绍条：首页（默认开）
+        'intro_on_cat'      => '1',    // 站点介绍条：栏目页（导航下方，默认开）
+        'intro_on_single'   => '0',    // 站点介绍条：内容页（导航下方，默认关）
+        'intro_title'       => '',     // 留空显示内置默认文案，见 lightning_intro_defaults()
+        'intro_text'        => '',     // 留空显示内置默认文案
+        'intro_btn1_t'      => '',     // 留空显示默认「主题介绍」
+        'intro_btn1_u'      => '',     // 留空指向首页
+        'intro_btn2_t'      => '',     // 留空显示默认「使用说明」
+        'intro_btn2_u'      => '',     // 留空指向首页
         'view_toggle'       => '1',    // 列表页「卡片/列表」切换
         'art_aside'         => '1',    // 文章页右侧榜单栏（热门阅读 + 最新发布）
         'art_show_cat'      => '1',
@@ -1814,29 +1814,51 @@ function lightning_pick_card_html($article, $row = true, $label = '')
         . '</span></a></article>';
 }
 
+/** 站点介绍条的内置默认文案：后台对应输入框留空时使用 */
+function lightning_intro_defaults()
+{
+    return array(
+        'title' => '一款给认真写字的人做的 Z-Blog 主题',
+        'text'  => 'Lightning 不靠堆动效取胜：头图、精选、分区、最新流四层信息按重要性往下排，零外部依赖，参数都在后台。装好即可用，想改也不用碰代码。',
+        'btn1_t' => '主题介绍',
+        'btn2_t' => '使用说明',
+    );
+}
+
 /** 站点介绍条：一句定位 + 两个按钮（$on 为对应位置的开关键：首页 / 栏目页 / 内容页） */
 function lightning_intro_html($on = 'intro_on_index')
 {
     if (!lightning_on($on)) {
         return '';
     }
+    $df = lightning_intro_defaults();
     $title = trim((string) lightning_get('intro_title'));
     $text = trim((string) lightning_get('intro_text'));
-    if ($title === '' && $text === '') {
-        return '';
+    if ($title === '') {
+        $title = $df['title'];
+    }
+    if ($text === '') {
+        $text = $df['text'];
     }
     $btns = '';
     $pairs = array(
-        array(lightning_get('intro_btn1_t'), lightning_get('intro_btn1_u'), 'np-intro-btn is-main'),
-        array(lightning_get('intro_btn2_t'), lightning_get('intro_btn2_u'), 'np-intro-btn'),
+        array(lightning_get('intro_btn1_t'), lightning_get('intro_btn1_u'), 'np-intro-btn is-main', $df['btn1_t']),
+        array(lightning_get('intro_btn2_t'), lightning_get('intro_btn2_u'), 'np-intro-btn', $df['btn2_t']),
     );
+    $btn_tpl = <<<'HTML'
+<a class="%s" href="%s"><span class="np-ib-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" focusable="false"><path d="M13.6 1.8 4.9 13.4h4.9L8.4 22.2 19.1 9.6h-5.2z"/></svg></span><span class="np-ib-t">%s</span><span class="np-ib-arw" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" focusable="false"><path d="M7 17 17 7"/><path d="M9.5 7H17v7.5"/></svg></span></a>
+HTML;
     foreach ($pairs as $p) {
         $t = trim((string) $p[0]);
         $u = trim((string) $p[1]);
         if ($t === '') {
+            $t = $p[3];
+        }
+        if ($t === '') {
             continue;
         }
-        $btns .= '<a class="' . $p[2] . '" href="' . lightning_esc($u !== '' ? $u : lightning_site_host()) . '">' . lightning_esc($t) . '</a>';
+        // 链接留空统一指向首页根路径，换域名、换子目录都不用改设置
+        $btns .= sprintf($btn_tpl, $p[2], lightning_esc($u !== '' ? $u : '/'), lightning_esc($t));
     }
     return '<section class="np-sec np-intro"><div class="np-intro-box">'
         . ($title !== '' ? '<h2 class="np-intro-title">' . lightning_esc($title) . '</h2>' : '')

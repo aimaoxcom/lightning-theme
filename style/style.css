@@ -1448,11 +1448,29 @@ html.np-dark .np-robot-box{background:#151920;border-color:#3a404b}
 .np-intro-title{position:relative;z-index:1;font-size:20px;line-height:1.5;margin:0;padding-right:26px;font-weight:700;letter-spacing:.3px;color:#fff}
 .np-intro-title::after{content:"";position:absolute;right:0;top:50%;transform:translateY(-50%);width:3px;height:24px;border-radius:2px;background:linear-gradient(180deg,#ff8a33,var(--orange))}
 .np-intro-text{position:relative;z-index:1;flex:1 1 320px;min-width:0;margin:0;font-size:14.5px;line-height:2;color:rgba(255,255,255,.76);letter-spacing:.2px;text-wrap:pretty}
-.np-intro-btns{position:relative;z-index:1;display:flex;gap:10px;flex-shrink:0}
-.np-intro-btn{display:inline-flex;align-items:center;height:40px;padding:0 20px;border-radius:10px;font-size:14px;text-decoration:none;color:rgba(255,255,255,.9);border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);transition:.22s}
+.np-intro-btns{position:relative;z-index:1;display:flex;gap:10px;flex-shrink:0;flex-wrap:wrap}
+/* 介绍条按钮：左侧闪电 + 文案 + 右侧箭头方块；悬停时闪电闪两下、箭头换色并位移 */
+.np-intro-btn{display:inline-flex;align-items:stretch;flex:0 0 auto;position:relative;height:44px;border-radius:10px;overflow:hidden;text-decoration:none;font-family:"Segoe UI Variable Display","HarmonyOS Sans SC",MiSans,"Source Han Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;font-size:15px;font-weight:800;letter-spacing:0;color:rgba(255,255,255,.92);border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);transition:border-color .22s,background .22s,color .22s,box-shadow .22s}
+.np-intro-btn .np-ib-ico{display:inline-flex;align-items:center;flex:0 0 auto;position:relative;z-index:1;padding:0 9px 0 12px;color:currentColor}
+.np-intro-btn .np-ib-t{display:inline-flex;align-items:center;flex:1 1 auto;position:relative;z-index:1;padding:0 16px 0 0;white-space:nowrap}
+.np-intro-btn::after{content:"";position:absolute;top:-2px;bottom:-2px;left:-70%;width:46%;z-index:2;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.62),rgba(255,255,255,0));transform:skewX(-18deg);opacity:0;pointer-events:none}
+.np-intro-btn:hover::after{animation:npSheen .8s ease .04s}
+@keyframes npSheen{0%{left:-70%;opacity:0}10%{opacity:1}85%{opacity:.9}100%{left:118%;opacity:0}}
+.np-intro-btn .np-ib-arw{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;position:relative;overflow:hidden;background:rgba(255,255,255,.1);color:#fff;transition:background .22s,color .18s}
+.np-intro-btn .np-ib-arw::before{content:"";position:absolute;inset:-2px;background:var(--orange);transform:translateX(103%) skewX(-10deg);transition:transform .4s cubic-bezier(.32,.74,0,1);pointer-events:none}
+.np-intro-btn .np-ib-arw svg{position:relative;z-index:1;transition:transform .22s}
 .np-intro-btn:hover{border-color:var(--orange);color:var(--orange);background:rgba(255,106,0,.08)}
-.np-intro-btn.is-main{background:var(--orange);border-color:var(--orange);color:#fff;box-shadow:0 10px 22px -10px rgba(255,106,0,.9)}
-.np-intro-btn.is-main:hover{filter:brightness(1.07);color:#fff}
+.np-intro-btn:hover .np-ib-arw{color:#1a1e26}
+.np-intro-btn:hover .np-ib-arw::before{transform:translateX(0) skewX(0)}
+.np-intro-btn:hover .np-ib-arw svg{transform:translate(2px,-2px)}
+.np-intro-btn:hover .np-ib-ico svg{animation:npFlash .6s ease-in-out}
+.np-intro-btn.is-main{background:var(--orange);border-color:var(--orange);color:#1a1e26;box-shadow:0 10px 22px -12px rgba(255,106,0,.9)}
+.np-intro-btn.is-main .np-ib-arw{background:#1a1e26;color:#fff}
+.np-intro-btn.is-main:hover{filter:brightness(1.06);color:#1a1e26}
+.np-intro-btn.is-main:hover .np-ib-arw{background:#1a1e26;color:#1a1e26}
+@keyframes npFlash{0%,100%{opacity:1}18%{opacity:.25}36%{opacity:1}54%{opacity:.45}72%,90%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.np-intro-btn:hover .np-ib-ico svg{animation:none}.np-intro-btn .np-ib-arw svg,.np-intro-btn .np-ib-arw::before{transition:none}.np-intro-btn:hover::after{animation:none}}
+@media (max-width:640px){.np-intro-btns{width:100%}.np-intro-btn{height:42px;font-size:14px}.np-intro-btn .np-ib-arw{flex-basis:42px}}
 html.np-dark .np-intro-box{background:linear-gradient(135deg,#171b22 0%,#1e232c 60%,#181c23 100%);border-color:rgba(255,255,255,.06)}
 
 
@@ -1519,7 +1537,7 @@ html.np-dark .np-view-btn.is-on{background:var(--orange);color:#fff}
   .np-intro-title{font-size:17px;padding-right:20px}
   .np-intro-text{font-size:14px;line-height:1.95}
   .np-intro-btns{width:100%}
-  .np-intro-btn{flex:1 1 0;justify-content:center}
+  .np-intro-btn{flex:1 1 100%;justify-content:flex-start}
   .np-vlist .np-card .np-card-thumb{flex:0 0 112px;width:112px;max-width:112px;height:84px}
   .np-vlist .np-card .np-card-body{padding:10px 12px}
   .np-vlist .np-card .np-card-title{font-size:15px}
