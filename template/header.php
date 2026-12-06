@@ -438,8 +438,17 @@ if ($np_sep_style === 'none') {
 } elseif ($np_sep_style === 'line') {
     $np_sep_border = 'border-top:1px solid var(--line);';
 }
-echo '<style>.np-sec+.np-sec{margin-top:' . $np_sep_gap . 'px;padding-top:' . $np_sep_pad . 'px;' . $np_sep_border
-    . '}@media (max-width:760px){.np-sec+.np-sec{margin-top:' . (int) round($np_sep_gap * 0.72) . 'px;padding-top:' . (int) round($np_sep_pad * 0.72) . 'px}}</style>';
+$np_sep_css = <<<'NPSEP'
+<style>.np-sec+.np-sec{margin-top:%dpx;padding-top:%dpx;%s}@media (max-width:760px){.np-sec+.np-sec{margin-top:%dpx;padding-top:%dpx}}</style>
+NPSEP;
+echo sprintf(
+    $np_sep_css,
+    $np_sep_gap,
+    $np_sep_pad,
+    $np_sep_border,
+    (int) round($np_sep_gap * 0.72),
+    (int) round($np_sep_pad * 0.72)
+);
 {/php}
 <script src="{$host}zb_system/script/jquery-latest.min.js?v={$version}"></script>
 <script src="{$host}zb_system/script/zblogphp.js?v={$version}"></script>
