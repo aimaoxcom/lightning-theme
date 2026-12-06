@@ -1370,6 +1370,13 @@ html.np-dark .np-robot-box{background:#151920;border-color:#3a404b}
 .np-card-lead,.np-card-lead .np-card-link{display:flex;flex-direction:column;height:100%}
 .np-card-lead .np-card-thumb{flex:1 1 auto;min-height:150px}
 .np-card-lead .np-card-thumb img{height:100%;aspect-ratio:auto;object-fit:cover}
+/* 单列网格（如只有 1 篇文章的标签页）里不跨列：跨 2 列会多出隐式列，
+   使卡片高度不确定，图片 height:100% 塌成 0 —— 这里退回自然排版并给图兜底比例 */
+.np-grid-single>.np-card-lead{grid-column:auto;grid-row:auto}
+.np-grid-single .np-card-lead .np-card-thumb{flex:0 0 auto;min-height:0}
+/* 宽屏那条规则把图设成 position:absolute 并靠父级撑高，单列时父级没有高度，
+   图会整个塌掉，这里把图放回文档流并给固定比例 */
+.np-grid-single .np-card-lead .np-card-thumb img{position:static;width:100%;height:auto;aspect-ratio:16/10}
 .np-card-lead .np-card-body{padding:15px 17px 17px}
 .np-card-lead .np-card-title{font-size:20px;line-height:1.45}
 .np-card-lead .np-card-intro{-webkit-line-clamp:2}
