@@ -65,7 +65,7 @@
     {if $type=='author'}<p>共 {$author.Articles} 篇文章</p>{/if}
   </header>
   {$np_ad_list_box}
-  {php}$np_n = count($articles); $np_gcls = 'np-grid np-grid-4'; if ($np_n == 1) { $np_gcls = 'np-grid np-grid-single'; } elseif ($np_n == 2) { $np_gcls = 'np-grid np-grid-2'; } elseif ($np_n == 3) { $np_gcls = 'np-grid np-grid-3'; } $np_lead2 = lightning_on('lead_list'); $np_j = 0;{/php}
+  {php}$np_n = count($articles); $np_gcls = 'np-grid np-grid-4'; if ($np_n == 1) { $np_gcls = 'np-grid np-grid-single'; } elseif ($np_n == 2) { $np_gcls = 'np-grid np-grid-2'; } elseif ($np_n == 3) { $np_gcls = 'np-grid np-grid-3'; } $np_lead2 = lightning_lead_on($type); $np_j = 0;{/php}
   <div class="{$np_gcls}">
     {foreach $articles as $article}
     {php}echo lightning_card_html($article, $type!='category', 'list', $np_lead2 && $np_j === 0, ($np_lead2 && $np_j === 0 && $type=='category') ? lightning_lead_ov('c' . $category->ID) : null); $np_j++;{/php}

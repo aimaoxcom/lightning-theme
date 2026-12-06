@@ -1485,6 +1485,22 @@ function lightning_fill_count($num, $lead = false)
     return $r === 0 ? $num : $num + (4 - $r);
 }
 
+/**
+ * 归档页「首条放大」是否生效
+ * 标签页、搜索页固定走小卡网格，不受后台「栏目页首条放大」开关影响
+ * 模板渲染与分页条数计算必须共用这一个口径，否则每页条数会对不上
+ */
+function lightning_lead_on($type)
+{
+    if ($type === 'index') {
+        return lightning_on('lead_index');
+    }
+    if ($type === 'tag' || $type === 'search') {
+        return false;
+    }
+    return lightning_on('lead_list');
+}
+
 /** 列表分页：每页文章数 + 页码按钮个数（后台可控） */function lightning_viewlist_core(&$type, &$page, &$category, &$author, &$datetime, &$tag, &$w, &$pagebar)
 {
     if (!is_object($pagebar)) {
@@ -1498,7 +1514,7 @@ function lightning_fill_count($num, $lead = false)
         $pager = (int) lightning_get('cate_pager');
     }
     if ($per > 0) {
-        $np_lead_per = ($type === 'index') ? lightning_on('lead_index') : lightning_on('lead_list');
+        $np_lead_per = lightning_lead_on($type);
         $pagebar->PageCount = lightning_fill_count($per, $np_lead_per);
     }
     if ($pager > 2) {
