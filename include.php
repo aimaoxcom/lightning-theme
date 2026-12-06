@@ -353,11 +353,25 @@ function lightning_dateblock($article, $style = 'a')
     $year = date('Y', $t);
     $dstr = $day < 10 ? '0' . $day : (string) $day;
     if ($style === 'c') {
-        return '<span class="np-db np-db-c"><b>' . $dstr . '</b><em>' . $month . '月</em></span>';
+        $db_tpl = <<<'HTML'
+<span class="np-db np-db-c"><b>%s</b><em>%d月</em></span>
+HTML;
+
+        return sprintf($db_tpl, $dstr, $month);
     }
-    $extra = $year !== date('Y') ? '<u>' . $year . '</u>' : '';
+    $extra = '';
+    if ($year !== date('Y')) {
+        $db_year_tpl = <<<'HTML'
+<u>%s</u>
+HTML;
+        $extra = sprintf($db_year_tpl, $year);
+    }
     $today = date('Y-m-d') === date('Y-m-d', $t) ? ' is-today' : '';
-    return '<span class="np-db np-db-a' . $today . '"><b>' . $dstr . '</b><em>' . $month . '月</em>' . $extra . '</span>';
+    $db_tpl = <<<'HTML'
+<span class="np-db np-db-a%s"><b>%s</b><em>%d月</em>%s</span>
+HTML;
+
+    return sprintf($db_tpl, $today, $dstr, $month, $extra);
 }
 
 function lightning_cat_name($article)
@@ -601,7 +615,7 @@ HTML;
 HTML;
     $custom = trim((string) lightning_get('slider_images'));
     if ($custom !== '') {
-        $items = '';
+        $items = array();
         $i = 0;
         foreach (preg_split('/\r\n|\r|\n/', $custom) as $line) {
             $line = trim($line);
@@ -620,7 +634,7 @@ HTML;
             $title = isset($parts[1]) ? $parts[1] : '';
             $link = isset($parts[2]) ? trim($parts[2]) : '';
             $i++;
-            $items .= trim(lightning_mold($mold_custom, array(
+            $items[] = trim(lightning_mold($mold_custom, array(
                 'act' => $i === 1 ? ' is-active' : '',
                 'href' => $link !== '' ? ' href="' . lightning_esc($link) . '"' : '',
                 'img' => lightning_esc($img),
@@ -630,7 +644,7 @@ HTML;
         if ($i > 0) {
             return trim(lightning_mold($mold_box, array(
                 'interval' => (int) lightning_get('slider_interval'),
-                'items' => $items,
+                'items' => implode('', $items),
             )));
         }
     }
@@ -642,7 +656,7 @@ HTML;
     if (empty($arts)) {
         return '';
     }
-    $items = '';
+    $items = array();
     $i = 0;
     foreach ($arts as $a) {
         $img = lightning_thumb($a, 1200, 675);
@@ -651,11 +665,11 @@ HTML;
         }
         $i++;
         $np_cat = lightning_cat_name($a);
-        $items .= trim(lightning_mold($mold_auto, array(
+        $items[] = trim(lightning_mold($mold_auto, array(
             'act' => $i === 1 ? ' is-active' : '',
             'url' => lightning_esc($a->Url),
             'img' => lightning_esc($img),
-            'tag' => $np_cat !== '' ? '<span class="np-slide-tag">' . lightning_esc($np_cat) . '</span>' : '',
+            'tag' => $np_cat !== '' ? sprintf('<span class="np-slide-tag">%s</span>', lightning_esc($np_cat)) : '',
             'title' => lightning_esc($a->Title),
             'meta' => lightning_date($a) . ' · 阅读 ' . (int) $a->ViewNums,
         )));
@@ -665,7 +679,7 @@ HTML;
     }
     return trim(lightning_mold($mold_box, array(
         'interval' => (int) lightning_get('slider_interval'),
-        'items' => $items,
+        'items' => implode('', $items),
     )));
 }
 
@@ -753,15 +767,15 @@ function lightning_hot_html()
         $lead = array_shift($arts);
     }
 
-    $rows = '';
+    $rows = array();
     $mold_row = <<<'HTML'
 <li><a href="{url}">{tag}<span class="np-hot-t">{title}</span><span class="np-hot-d">{date}</span></a></li>
 HTML;
     foreach ($arts as $a) {
         $np_cat = lightning_cat_name($a);
-        $rows .= trim(lightning_mold($mold_row, array(
+        $rows[] = trim(lightning_mold($mold_row, array(
             'url' => lightning_esc($a->Url),
-            'tag' => $np_cat !== '' ? '<em class="np-tag">' . lightning_esc($np_cat) . '</em>' : '',
+            'tag' => $np_cat !== '' ? sprintf('<em class="np-tag">%s</em>', lightning_esc($np_cat)) : '',
             'title' => lightning_esc($a->Title),
             'date' => lightning_on('date_block') ? lightning_dateblock($a, 'c') : lightning_date($a),
         )));
@@ -792,7 +806,7 @@ HTML;
     return trim(lightning_mold($mold_box, array(
         'title' => lightning_esc($np_hot_t),
         'lead' => $lead_html,
-        'list' => $rows !== '' ? '<ul class="np-hot-list">' . $rows . '</ul>' : '',
+        'list' => $rows !== array() ? sprintf('<ul class="np-hot-list">%s</ul>', implode('', $rows)) : '',
     )));
 }
 
@@ -901,22 +915,40 @@ function lightning_card_html($article, $tag = false, $ctx = 'index', $lead = fal
     $img_dim = '';
     $wh = lightning_img_wh($img);
     if ($wh) {
-        $img_dim = ' width="' . $wh[0] . '" height="' . $wh[1] . '"';
+        $img_dim = sprintf(' width="%d" height="%d"', $wh[0], $wh[1]);
     }
-    $thumb = '<span class="np-card-thumb"><img src="' . lightning_esc($img) . '" alt="' . lightning_esc(strip_tags($raw_title)) . '" loading="lazy" decoding="async"' . $img_dim . ' />'
-        . ($tag && lightning_on('card_show_cat') && lightning_cat_name($article) !== '' ? '<span class="np-card-tag">' . lightning_esc(lightning_cat_name($article)) . '</span>' : '')
-        . '</span>';
+    $tag_html = '';
+    if ($tag && lightning_on('card_show_cat') && lightning_cat_name($article) !== '') {
+        $tag_tpl = <<<'HTML'
+<span class="np-card-tag">%s</span>
+HTML;
+        $tag_html = sprintf($tag_tpl, lightning_esc(lightning_cat_name($article)));
+    }
+    $thumb_tpl = <<<'HTML'
+<span class="np-card-thumb"><img src="%s" alt="%s" loading="lazy" decoding="async"%s />%s</span>
+HTML;
+    $thumb = sprintf($thumb_tpl, lightning_esc($img), lightning_esc(strip_tags($raw_title)), $img_dim, $tag_html);
 
-    $meta = '';
+    $meta = array();
     if (!$tag && lightning_on('card_show_cat') && lightning_cat_name($article) !== '') {
-        $meta .= '<em class="np-card-cat">' . lightning_esc(lightning_cat_name($article)) . '</em>';
+        $m_tpl = <<<'HTML'
+<em class="np-card-cat">%s</em>
+HTML;
+        $meta[] = sprintf($m_tpl, lightning_esc(lightning_cat_name($article)));
     }
     if (lightning_on('card_show_date')) {
-        $meta .= '<time>' . lightning_date($article) . '</time>';
+        $m_tpl = <<<'HTML'
+<time>%s</time>
+HTML;
+        $meta[] = sprintf($m_tpl, lightning_date($article));
     }
     if (lightning_on('card_show_views')) {
-        $meta .= '<em class="np-card-views">阅读 ' . (int) $article->ViewNums . '</em>';
+        $m_tpl = <<<'HTML'
+<em class="np-card-views">阅读 %d</em>
+HTML;
+        $meta[] = sprintf($m_tpl, (int) $article->ViewNums);
     }
+    $meta = $meta === array() ? '' : sprintf('<span class="np-card-meta">%s</span>', implode('', $meta));
 
     $intro = '';
     if (lightning_on('card_show_intro')) {
@@ -939,16 +971,18 @@ function lightning_card_html($article, $tag = false, $ctx = 'index', $lead = fal
             $txt = preg_replace('/[\s,，、;；:：。.]+$/u', '', $txt) . '…';
         }
         if ($txt !== '') {
-            $intro = '<span class="np-card-intro">' . lightning_esc($txt) . '</span>';
+            $intro_tpl = <<<'HTML'
+<span class="np-card-intro">%s</span>
+HTML;
+            $intro = sprintf($intro_tpl, lightning_esc($txt));
         }
     }
 
-    return '<article class="np-card' . ($lead ? ' np-card-lead' : '') . '"><a class="np-card-link" href="' . lightning_esc($np_url) . '">'
-        . $thumb
-        . '<span class="np-card-body"><span class="np-card-title">' . $title_html . '</span>'
-        . $intro
-        . ($meta !== '' ? '<span class="np-card-meta">' . $meta . '</span>' : '')
-        . '</span></a></article>';
+    $card_tpl = <<<'HTML'
+<article class="np-card%s"><a class="np-card-link" href="%s">%s<span class="np-card-body"><span class="np-card-title">%s</span>%s%s</span></a></article>
+HTML;
+
+    return sprintf($card_tpl, $lead ? ' np-card-lead' : '', lightning_esc($np_url), $thumb, $title_html, $intro, $meta);
 }
 
 /** 首页：分类栏目（后台可自由指定分类、顺序与自定义标题；留空按顶级分类自动取） */
@@ -1005,7 +1039,7 @@ function lightning_cat_sections_html()
     $mold_sec = <<<'HTML'
 <section class="np-sec"><header class="np-block-head"><h2 class="np-block-title"><a href="{url}">{title}</a></h2><span class="np-block-sub">{count} 篇</span><a class="np-block-more np-more-or" href="{url}">MORE<i class="np-more-arw" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12" focusable="false"><path d="M2.5 8h10M8.8 4.2 12.6 8l-3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></i></a></header><div class="np-grid np-grid-4">{cards}</div></section>
 HTML;
-    $html = '';
+    $html = array();
     foreach ($rows as $r) {
         $cid = (int) $r['id'];
         if (!isset($zbp->categorys[$cid])) {
@@ -1016,21 +1050,22 @@ HTML;
         if (empty($arts)) {
             continue;
         }
-        $cards = '';
+        $cards = array();
         $np_i = 0;
         foreach ($arts as $a) {
-            $cards .= lightning_card_html($a, true, 'index', $np_lead_on && $np_i === 0, ($np_lead_on && $np_i === 0) ? lightning_lead_ov('c' . $cid) : null);
+            $cards[] = lightning_card_html($a, true, 'index', $np_lead_on && $np_i === 0, ($np_lead_on && $np_i === 0) ? lightning_lead_ov('c' . $cid) : null);
             $np_i++;
         }
         $title = $r['title'] !== '' ? $r['title'] : $cate->Name;
-        $html .= trim(lightning_mold($mold_sec, array(
+        $html[] = trim(lightning_mold($mold_sec, array(
             'url' => lightning_esc($cate->Url),
             'title' => lightning_esc($title),
             'count' => (int) $cate->Count,
-            'cards' => $cards,
+            'cards' => implode('', $cards),
         )));
     }
-    return $html;
+
+    return implode('', $html);
 }
 
 /** 榜单单列：首页三栏与文章页右栏共用 */
@@ -1039,33 +1074,43 @@ function lightning_rank_col($title, $sub, $items, $mode, $db = null, $show_view 
     if ($db === null) {
         $db = lightning_on('date_block');
     }
-    $rows = '';
+    $rows = array();
     $mold_db = <<<'HTML'
 <li class="has-db">{no}{link}{date}{vw}</li>
 HTML;
     $mold_sm = <<<'HTML'
 <li>{no}{link}<span class="np-rank-tip">{tip}</span></li>
 HTML;
+    $rank_no_tpl = <<<'HTML'
+<span class="np-rank-no%s">%d</span>
+HTML;
+    $rank_link_tpl = <<<'HTML'
+<a href="%s">%s</a>
+HTML;
     $i = 0;
     foreach ($items as $a) {
         $i++;
-        $no = '<span class="np-rank-no' . ($i <= 3 ? ' is-top' : '') . '">' . $i . '</span>';
-        $link = '<a href="' . lightning_esc($a->Url) . '">' . lightning_esc($a->Title) . '</a>';
+        $no = sprintf($rank_no_tpl, $i <= 3 ? ' is-top' : '', $i);
+        $link = sprintf($rank_link_tpl, lightning_esc($a->Url), lightning_esc($a->Title));
         $vw = (int) $a->ViewNums;
         $vs = $vw >= 10000 ? (round($vw / 10000, 1) . '万') : (string) $vw;
         if ($db) {
             // 2.0.8：热门阅读也带日期块；阅读数做成和日期块同一套的小方块，数字下面写「阅」
-            $vw_html = ($mode === 'hot' && $show_view)
-                ? '<span class="np-db np-db-a np-db-vw" title="阅读 ' . $vw . '"><b>' . $vs . '</b><em>阅</em></span>'
-                : '';
-            $rows .= trim(lightning_mold($mold_db, array(
+            $vw_html = '';
+            if ($mode === 'hot' && $show_view) {
+                $rank_vw_tpl = <<<'HTML'
+<span class="np-db np-db-a np-db-vw" title="阅读 %d"><b>%s</b><em>阅</em></span>
+HTML;
+                $vw_html = sprintf($rank_vw_tpl, $vw, $vs);
+            }
+            $rows[] = trim(lightning_mold($mold_db, array(
                 'no' => $no,
                 'link' => $link,
                 'date' => lightning_dateblock($a, 'a'),
                 'vw' => $vw_html,
             )));
         } else {
-            $rows .= trim(lightning_mold($mold_sm, array(
+            $rows[] = trim(lightning_mold($mold_sm, array(
                 'no' => $no,
                 'link' => $link,
                 'tip' => $mode === 'hot' ? $vs : lightning_date($a),
@@ -1078,7 +1123,7 @@ HTML;
     return trim(lightning_mold($mold_box, array(
         'title' => $title,
         'sub' => $sub,
-        'rows' => $rows,
+        'rows' => implode('', $rows),
     )));
 }
 
@@ -1099,9 +1144,12 @@ function lightning_rank_html()
 
     $col = 'lightning_rank_col';
 
-    $cate_rows = '';
+    $cate_rows = array();
     $mold_cate = <<<'HTML'
 <li class="has-db">{no}<a href="{url}">{name}</a><span class="np-db np-db-a np-db-vw" title="{count} 条"><b>{count_s}</b><em>条</em></span></li>
+HTML;
+    $rank_no_tpl = <<<'HTML'
+<span class="np-rank-no%s">%d</span>
 HTML;
     $ci = 0;
     foreach ($zbp->categorys as $cate) {
@@ -1111,8 +1159,8 @@ HTML;
         $ci++;
         $cnt = (int) $cate->Count;
         $cnt_s = $cnt >= 10000 ? (round($cnt / 10000, 1) . '万') : (string) $cnt;
-        $cate_rows .= trim(lightning_mold($mold_cate, array(
-            'no' => '<span class="np-rank-no' . ($ci <= 3 ? ' is-top' : '') . '">' . $ci . '</span>',
+        $cate_rows[] = trim(lightning_mold($mold_cate, array(
+            'no' => sprintf($rank_no_tpl, $ci <= 3 ? ' is-top' : '', $ci),
             'url' => lightning_esc($cate->Url),
             'name' => lightning_esc($cate->Name),
             'count' => $cnt,
@@ -1129,11 +1177,13 @@ HTML;
     $mold_box = <<<'HTML'
 <section class="np-ranks">{cols}</section>
 HTML;
-    return trim(lightning_mold($mold_box, array(
-        'cols' => $col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
-            . $col('最新发布', 'NEW', $new, 'new')
-            . trim(lightning_mold($mold_channel, array('rows' => $cate_rows))),
-    )));
+    $cols = array(
+        $col('热门阅读', 'VIEWS', $hot, 'hot', null, false),
+        $col('最新发布', 'NEW', $new, 'new'),
+        trim(lightning_mold($mold_channel, array('rows' => implode('', $cate_rows)))),
+    );
+
+    return trim(lightning_mold($mold_box, array('cols' => implode('', $cols))));
 }
 
 /** 文章页右栏：热门阅读 + 最新发布（上下两栏；条数默认 6，与首页排行榜同款日期/阅读块） */
@@ -1152,10 +1202,12 @@ function lightning_rank_side_html($n = 6)
     $mold_box = <<<'HTML'
 <aside class="np-art-rank"><div class="np-rank-side">{cols}</div></aside>
 HTML;
-    return trim(lightning_mold($mold_box, array(
-        'cols' => lightning_rank_col('热门阅读', 'VIEWS', $hot, 'hot', null, false)
-            . lightning_rank_col('最新发布', 'NEW', $new, 'new'),
-    )));
+    $cols = array(
+        lightning_rank_col('热门阅读', 'VIEWS', $hot, 'hot', null, false),
+        lightning_rank_col('最新发布', 'NEW', $new, 'new'),
+    );
+
+    return trim(lightning_mold($mold_box, array('cols' => implode('', $cols))));
 }
 
 /**
@@ -1182,9 +1234,12 @@ function lightning_favicon_html($url)
     $letter = strtoupper(function_exists('mb_substr') ? mb_substr($host, 0, 1, 'UTF-8') : substr($host, 0, 1));
     $keep_letter = lightning_get('friend_icon_fb') !== 'none';
 
-    $html = '<span class="np-flink-ic" style="--np-ic:' . $color . '">';
+    $letter_html = '';
     if ($keep_letter) {
-        $html .= '<i>' . lightning_esc($letter) . '</i>';
+        $ic_letter_tpl = <<<'HTML'
+<i>%s</i>
+HTML;
+        $letter_html = sprintf($ic_letter_tpl, lightning_esc($letter));
     }
     $api = trim((string) lightning_get('friend_icon_api'));
     $src = '';
@@ -1193,11 +1248,12 @@ function lightning_favicon_html($url)
     } else {
         $src = 'https://' . $host . '/favicon.ico';
     }
-    $onerr = $keep_letter ? "this.remove()" : "this.parentNode.remove()";
-    $html .= '<img src="' . lightning_esc($src) . '" alt="" width="16" height="16" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="' . $onerr . '">';
-    $html .= '</span>';
+    $onerr = $keep_letter ? 'this.remove()' : 'this.parentNode.remove()';
+    $ic_tpl = <<<'HTML'
+<span class="np-flink-ic" style="--np-ic:%s">%s<img src="%s" alt="" width="16" height="16" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="%s"></span>
+HTML;
 
-    return $html;
+    return sprintf($ic_tpl, $color, $letter_html, lightning_esc($src), $onerr);
 }
 
 /** 友情链接：每行「名称|链接」 */
@@ -1207,7 +1263,7 @@ function lightning_friend_html()
     if ($raw === '') {
         return '';
     }
-    $items = '';
+    $items = array();
     $lines = preg_split('/\r\n|\r|\n/', $raw);
     foreach ($lines as $line) {
         $line = trim($line);
@@ -1217,17 +1273,25 @@ function lightning_friend_html()
         if (strpos($line, '|') !== false) {
             list($name, $url) = array_pad(explode('|', $line, 2), 2, '');
             $u = trim($url);
-            $items .= '<a class="np-flink" href="' . lightning_esc($u) . '" target="_blank" rel="nofollow noopener">'
-                . lightning_favicon_html($u) . '<span class="np-flink-n">' . lightning_esc(trim($name)) . '</span></a>';
+            $flink_tpl = <<<'HTML'
+<a class="np-flink" href="%s" target="_blank" rel="nofollow noopener">%s<span class="np-flink-n">%s</span></a>
+HTML;
+            $items[] = sprintf($flink_tpl, lightning_esc($u), lightning_favicon_html($u), lightning_esc(trim($name)));
         } else {
-            $items .= '<span class="np-flink">' . lightning_esc($line) . '</span>';
+            $flink_tpl = <<<'HTML'
+<span class="np-flink">%s</span>
+HTML;
+            $items[] = sprintf($flink_tpl, lightning_esc($line));
         }
     }
-    if ($items === '') {
+    if ($items === array()) {
         return '';
     }
-    return '<section class="np-friends"><header class="np-block-head"><h2 class="np-block-title">' . lightning_esc(lightning_get('friend_title')) . '</h2></header>'
-        . '<div class="np-flinks">' . $items . '</div></section>';
+    $friends_tpl = <<<'HTML'
+<section class="np-friends"><header class="np-block-head"><h2 class="np-block-title">%s</h2></header><div class="np-flinks">%s</div></section>
+HTML;
+
+    return sprintf($friends_tpl, lightning_esc(lightning_get('friend_title')), implode('', $items));
 }
 
 /** 三个固定单页：标题 => 别名 */
@@ -1270,10 +1334,17 @@ function lightning_pageinfo_prepare($content)
         $id = 'sec-' . (count($toc) + 1);
         $toc[] = array('id' => $id, 'text' => $text);
         $attrs = $m[1];
+        $h2_attr_tpl = <<<'HTML'
+%s id="%s"
+HTML;
         if (stripos($attrs, 'id=') === false) {
-            $attrs .= ' id="' . $id . '"';
+            $attrs = sprintf($h2_attr_tpl, $attrs, $id);
         }
-        return '<h2' . $attrs . '>' . $m[2] . '</h2>';
+        $h2_tpl = <<<'HTML'
+<h2%s>%s</h2>
+HTML;
+
+        return sprintf($h2_tpl, $attrs, $m[2]);
     }, (string) $content);
 
     $sections = array();
@@ -1311,35 +1382,29 @@ function lightning_footer_page_seed($title)
     $contact_url = $contact_pg ? $contact_pg->Url : '#';
     switch ($title) {
         case '关于我们':
-            return '<h2>我们是谁</h2>'
-                . '<p>本站是一个以内容分享为主的中文站点，按栏目分类整理，方便按主题浏览。</p>'
-                . '<p>我们尽量把该说清楚的写清楚：每篇内容的来源与作者、失效的链接、过时的信息，都会持续回修。</p>'
-                . '<h2>我们做什么</h2>'
-                . '<ul><li>整理与发布公开内容，尽量标注来源与作者；</li>'
-                . '<li>按栏目做聚合与归档，让同一主题的内容能一次看全；</li>'
-                . '<li>维护标签体系，支持按标签、按栏目、按时间检索。</li></ul>'
-                . '<h2>内容说明</h2>'
-                . '<p>站内部分内容来自公开渠道，版权归原作者所有。若你是权利人且不希望内容被展示，可通过<a href="' . lightning_esc($contact_url) . '">「联系我们」</a>告知，我们会尽快处理。</p>';
+            $seed_tpl = <<<'HTML'
+<h2>我们是谁</h2><p>本站是一个以内容分享为主的中文站点，按栏目分类整理，方便按主题浏览。</p><p>我们尽量把该说清楚的写清楚：每篇内容的来源与作者、失效的链接、过时的信息，都会持续回修。</p><h2>我们做什么</h2><ul><li>整理与发布公开内容，尽量标注来源与作者；</li><li>按栏目做聚合与归档，让同一主题的内容能一次看全；</li><li>维护标签体系，支持按标签、按栏目、按时间检索。</li></ul><h2>内容说明</h2><p>站内部分内容来自公开渠道，版权归原作者所有。若你是权利人且不希望内容被展示，可通过<a href="%s">「联系我们」</a>告知，我们会尽快处理。</p>
+HTML;
+
+            return sprintf($seed_tpl, lightning_esc($contact_url));
         case '联系我们':
-            return '<h2>联系渠道</h2>'
-                . '<ul><li><strong>联系方式</strong>' . lightning_esc($contact_line) . '</li>'
-                . '<li><strong>留言本</strong>有想法、有纠错，直接<a href="' . lightning_esc($gb) . '">在留言页说</a>，看到都会回</li>'
-                . '<li><strong>版权与下架</strong>请附具体链接与权利证明，便于快速核实</li></ul>'
-                . '<h2>回复时间</h2>'
-                . '<p>一般 1~3 个工作日内回复。涉及版权下架请求，会在核实后立即删除或调整相关内容，并回信说明处理结果。</p>';
+            $seed_tpl = <<<'HTML'
+<h2>联系渠道</h2><ul><li><strong>联系方式</strong>%s</li><li><strong>留言本</strong>有想法、有纠错，直接<a href="%s">在留言页说</a>，看到都会回</li><li><strong>版权与下架</strong>请附具体链接与权利证明，便于快速核实</li></ul><h2>回复时间</h2><p>一般 1~3 个工作日内回复。涉及版权下架请求，会在核实后立即删除或调整相关内容，并回信说明处理结果。</p>
+HTML;
+
+            return sprintf($seed_tpl, lightning_esc($contact_line), lightning_esc($gb));
         case '免责声明':
-            return '<h2>站点性质</h2>'
-                . '<p>本站为非商业性质的内容分享站点，所载内容仅供浏览与交流参考，不构成任何形式的建议或承诺。</p>'
-                . '<h2>内容来源与版权</h2>'
-                . '<ul><li>站内内容部分来自公开渠道，转载时尽量注明来源与作者；</li>'
-                . '<li>版权归原作者及原发布平台所有，本站不主张相关权利；</li>'
-                . '<li>如权利人认为内容不宜展示，请通过「联系我们」告知，核实后立即删除或调整。</li></ul>'
-                . '<h2>链接与外部内容</h2>'
-                . '<p>站内可能包含指向第三方网站的链接，其内容与服务由该第三方负责，本站不对其准确性、合法性作担保。</p>'
-                . '<h2>责任限制</h2>'
-                . '<p>因使用或无法使用本站内容产生的任何直接或间接损失，本站不承担责任。继续浏览即视为接受本声明。</p>';
+            $seed_tpl = <<<'HTML'
+<h2>站点性质</h2><p>本站为非商业性质的内容分享站点，所载内容仅供浏览与交流参考，不构成任何形式的建议或承诺。</p><h2>内容来源与版权</h2><ul><li>站内内容部分来自公开渠道，转载时尽量注明来源与作者；</li><li>版权归原作者及原发布平台所有，本站不主张相关权利；</li><li>如权利人认为内容不宜展示，请通过「联系我们」告知，核实后立即删除或调整。</li></ul><h2>链接与外部内容</h2><p>站内可能包含指向第三方网站的链接，其内容与服务由该第三方负责，本站不对其准确性、合法性作担保。</p><h2>责任限制</h2><p>因使用或无法使用本站内容产生的任何直接或间接损失，本站不承担责任。继续浏览即视为接受本声明。</p>
+HTML;
+
+            return $seed_tpl;
     }
-    return '<p>' . lightning_esc($title) . '</p>';
+    $seed_tpl = <<<'HTML'
+<p>%s</p>
+HTML;
+
+    return sprintf($seed_tpl, lightning_esc($title));
 }
 
 /** 页脚链接行：仅后台自定义链接（关于我们 / 联系我们 / 免责声明 / 网站地图 …），不再混入友情链接 */
@@ -1367,9 +1432,15 @@ function lightning_footer_links_html()
             continue;
         }
         if ($url === '') {
-            $rows[] = '<span class="np-flink">' . lightning_esc($name) . '</span>';
+            $flink_tpl = <<<'HTML'
+<span class="np-flink">%s</span>
+HTML;
+            $rows[] = sprintf($flink_tpl, lightning_esc($name));
         } else {
-            $rows[] = '<a class="np-flink" href="' . lightning_esc($url) . '">' . lightning_esc($name) . '</a>';
+            $flink_tpl = <<<'HTML'
+<a class="np-flink" href="%s">%s</a>
+HTML;
+            $rows[] = sprintf($flink_tpl, lightning_esc($url), lightning_esc($name));
         }
     }
     return implode('<span class="np-fl-sep">|</span>', $rows);
@@ -1382,14 +1453,18 @@ function lightning_footer_notice_html()
     if ($raw === '') {
         return '';
     }
-    $out = '';
+    $out = array();
     foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
         $line = trim($line);
         if ($line !== '') {
-            $out .= '<p>' . lightning_esc($line) . '</p>';
+            $notice_tpl = <<<'HTML'
+<p>%s</p>
+HTML;
+            $out[] = sprintf($notice_tpl, lightning_esc($line));
         }
     }
-    return $out;
+
+    return implode('', $out);
 }
 
 /**
@@ -1555,7 +1630,7 @@ function lightning_sub_html()
     if (count($picked) < 1) {
         return '';
     }
-    $out = '';
+    $out = array();
     $i = 0;
     foreach ($picked as $it) {
         $i++;
@@ -1569,16 +1644,17 @@ function lightning_sub_html()
         }
         // 独立页面没有分类，标签位直接不输出，避免留一个空胶囊
         $cat = lightning_cat_name($a);
-        $tag = $cat !== '' ? '<em class="np-tag">' . lightning_esc($cat) . '</em>' : '';
-        $out .= '<a class="np-sub" href="' . lightning_esc($a->Url) . '">'
-            . '<span class="np-sub-img"><img src="' . lightning_esc($img) . '" alt="' . lightning_esc($a->Title) . '" loading="lazy" /></span>'
-            . '<span class="np-sub-body">' . $tag
-            . '<strong class="np-sub-title">' . lightning_esc($a->Title) . '</strong>'
-            . '<time class="np-sub-date">' . lightning_date($a) . '</time>'
-            . '<span class="np-sub-more">查看详情</span></span>'
-            . '</a>';
+        $tag = $cat !== '' ? sprintf('<em class="np-tag">%s</em>', lightning_esc($cat)) : '';
+        $sub_tpl = <<<'HTML'
+<a class="np-sub" href="%s"><span class="np-sub-img"><img src="%s" alt="%s" loading="lazy" /></span><span class="np-sub-body">%s<strong class="np-sub-title">%s</strong><time class="np-sub-date">%s</time><span class="np-sub-more">查看详情</span></span></a>
+HTML;
+        $out[] = sprintf($sub_tpl, lightning_esc($a->Url), lightning_esc($img), lightning_esc($a->Title), $tag, lightning_esc($a->Title), lightning_date($a));
     }
-    return '<div class="np-subrow">' . $out . '</div>';
+    $subrow_tpl = <<<'HTML'
+<div class="np-subrow">%s</div>
+HTML;
+
+    return sprintf($subrow_tpl, implode('', $out));
 }
 
 /** 小图文自定封面：补全成完整地址（支持 /zb_users/upload/x.jpg 与直接填文件名） */
@@ -1683,7 +1759,7 @@ function lightning_today_html()
     if (!$arts) {
         return '';
     }
-    $li = '';
+    $li = array();
     $mold_card = <<<'HTML'
 <a class="np-today-card" href="{url}"><span class="np-today-top">{cat}<time class="np-today-date"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>{day}</time>{views}</span><span class="np-today-t">{title}</span>{intro}</a>
 HTML;
@@ -1703,13 +1779,13 @@ HTML;
         if ($txt !== '' && $txt !== $full) {
             $txt = preg_replace('/[\s,，、;；:：。.]+$/u', '', $txt) . '…';
         }
-        $li .= trim(lightning_mold($mold_card, array(
+        $li[] = trim(lightning_mold($mold_card, array(
             'url' => $url,
-            'cat' => '<em class="np-today-cat">' . ($cname !== '' ? $cname : ($is_today ? '今日' : '近期')) . '</em>',
+            'cat' => sprintf('<em class="np-today-cat">%s</em>', $cname !== '' ? $cname : ($is_today ? '今日' : '近期')),
             'day' => $day,
-            'views' => lightning_on('card_show_views') ? '<em class="np-today-views">阅读 ' . (int) $a->ViewNums . '</em>' : '',
+            'views' => lightning_on('card_show_views') ? sprintf('<em class="np-today-views">阅读 %d</em>', (int) $a->ViewNums) : '',
             'title' => $title,
-            'intro' => $txt !== '' ? '<span class="np-today-intro">' . htmlspecialchars($txt, ENT_QUOTES, 'UTF-8') . '</span>' : '',
+            'intro' => $txt !== '' ? sprintf('<span class="np-today-intro">%s</span>', htmlspecialchars($txt, ENT_QUOTES, 'UTF-8')) : '',
         )));
     }
     $tt = trim((string) lightning_get('today_title'));
@@ -1724,15 +1800,18 @@ HTML;
     $turl = trim((string) lightning_get('today_url'));
     $tname_html = htmlspecialchars($tname, ENT_QUOTES, 'UTF-8');
     if ($turl !== '') {
-        $tname_html = '<a href="' . htmlspecialchars($turl, ENT_QUOTES, 'UTF-8') . '">' . $tname_html . '</a>';
+        $tname_tpl = <<<'HTML'
+<a href="%s">%s</a>
+HTML;
+        $tname_html = sprintf($tname_tpl, htmlspecialchars($turl, ENT_QUOTES, 'UTF-8'), $tname_html);
     }
     $mold_box = <<<'HTML'
 <section class="np-sec np-today"><header class="np-block-head"><h2 class="np-block-title">{title}</h2><span class="np-block-sub">{sub}</span></header><div class="np-today-grid">{cards}</div></section>
 HTML;
     return trim(lightning_mold($mold_box, array(
         'title' => $tname_html,
-        'sub' => ($is_today ? 'TODAY · ' : 'LATEST · ') . count($arts) . ' 篇',
-        'cards' => $li,
+        'sub' => sprintf('%s%d 篇', $is_today ? 'TODAY · ' : 'LATEST · ', count($arts)),
+        'cards' => implode('', $li),
     )));
 }
 
@@ -1763,10 +1842,10 @@ function lightning_picks_html()
     if ($t === '') {
         $t = '编辑精选';
     }
-    $cards = '';
+    $cards = array();
     $row = lightning_on('picks_row');
     foreach ($arts as $a) {
-        $cards .= lightning_pick_card_html($a, $row, $t);
+        $cards[] = lightning_pick_card_html($a, $row, $t);
     }
     $n = count($arts);
     $gcls = 'np-grid np-grid-4';
@@ -1779,9 +1858,11 @@ function lightning_picks_html()
     } elseif ($n === 3) {
         $gcls = 'np-grid np-grid-3';
     }
-    return '<section class="np-sec np-picks"><header class="np-block-head">'
-        . '<h2 class="np-block-title">' . lightning_esc($t) . '</h2><span class="np-block-sub">PICKS</span></header>'
-        . '<div class="' . $gcls . '">' . $cards . '</div></section>';
+    $picks_tpl = <<<'HTML'
+<section class="np-sec np-picks"><header class="np-block-head"><h2 class="np-block-title">%s</h2><span class="np-block-sub">PICKS</span></header><div class="%s">%s</div></section>
+HTML;
+
+    return sprintf($picks_tpl, lightning_esc($t), $gcls, implode('', $cards));
 }
 
 /** 精选区的单张卡：横排（图左文右）或四列卡；$label 非空时在图片左上角打角标（文字＝精选区标题） */
@@ -1802,16 +1883,25 @@ function lightning_pick_card_html($article, $row = true, $label = '')
         $txt = preg_replace('/[\s,，、;；:：。.]+$/u', '', $txt) . '…';
     }
     $label = trim((string) $label);
-    $flag = $label !== '' ? '<span class="np-pick-flag">' . lightning_esc($label) . '</span>' : '';
-    return '<article class="np-card np-pick' . ($row ? ' np-pick-row' : '') . '">'
-        . '<a class="np-card-link" href="' . lightning_esc($article->Url) . '">'
-        . '<span class="np-card-thumb"><img src="' . lightning_esc($img) . '" alt="' . lightning_esc(strip_tags((string) $article->Title)) . '" loading="lazy" decoding="async" />' . $flag . '</span>'
-        . '<span class="np-card-body"><span class="np-card-title">' . $title . '</span>'
-        . ($txt !== '' ? '<span class="np-card-intro">' . lightning_esc($txt) . '</span>' : '')
-        . '<span class="np-card-meta"><time>' . lightning_date($article) . '</time>'
-        . (lightning_on('card_show_views') ? '<em class="np-card-views">阅读 ' . (int) $article->ViewNums . '</em>' : '')
-        . '</span>'
-        . '</span></a></article>';
+    $flag = $label !== '' ? sprintf('<span class="np-pick-flag">%s</span>', lightning_esc($label)) : '';
+    $intro_html = $txt !== '' ? sprintf('<span class="np-card-intro">%s</span>', lightning_esc($txt)) : '';
+    $views_html = lightning_on('card_show_views') ? sprintf('<em class="np-card-views">阅读 %d</em>', (int) $article->ViewNums) : '';
+    $pick_tpl = <<<'HTML'
+<article class="np-card np-pick%s"><a class="np-card-link" href="%s"><span class="np-card-thumb"><img src="%s" alt="%s" loading="lazy" decoding="async" />%s</span><span class="np-card-body"><span class="np-card-title">%s</span>%s<span class="np-card-meta"><time>%s</time>%s</span></span></a></article>
+HTML;
+
+    return sprintf(
+        $pick_tpl,
+        $row ? ' np-pick-row' : '',
+        lightning_esc($article->Url),
+        lightning_esc($img),
+        lightning_esc(strip_tags((string) $article->Title)),
+        $flag,
+        $title,
+        $intro_html,
+        lightning_date($article),
+        $views_html
+    );
 }
 
 /** 站点介绍条的内置默认文案：后台对应输入框留空时使用 */
@@ -1840,7 +1930,7 @@ function lightning_intro_html($on = 'intro_on_index')
     if ($text === '') {
         $text = $df['text'];
     }
-    $btns = '';
+    $btns = array();
     $pairs = array(
         array(lightning_get('intro_btn1_t'), lightning_get('intro_btn1_u'), 'np-intro-btn is-main', $df['btn1_t']),
         array(lightning_get('intro_btn2_t'), lightning_get('intro_btn2_u'), 'np-intro-btn', $df['btn2_t']),
@@ -1858,13 +1948,16 @@ HTML;
             continue;
         }
         // 链接留空统一指向首页根路径，换域名、换子目录都不用改设置
-        $btns .= sprintf($btn_tpl, $p[2], lightning_esc($u !== '' ? $u : '/'), lightning_esc($t));
+        $btns[] = sprintf($btn_tpl, $p[2], lightning_esc($u !== '' ? $u : '/'), lightning_esc($t));
     }
-    return '<section class="np-sec np-intro"><div class="np-intro-box">'
-        . ($title !== '' ? '<h2 class="np-intro-title">' . lightning_esc($title) . '</h2>' : '')
-        . ($text !== '' ? '<p class="np-intro-text">' . lightning_esc($text) . '</p>' : '')
-        . ($btns !== '' ? '<div class="np-intro-btns">' . $btns . '</div>' : '')
-        . '</div></section>';
+    $intro_title_html = $title !== '' ? sprintf('<h2 class="np-intro-title">%s</h2>', lightning_esc($title)) : '';
+    $intro_text_html = $text !== '' ? sprintf('<p class="np-intro-text">%s</p>', lightning_esc($text)) : '';
+    $intro_btns_html = $btns !== array() ? sprintf('<div class="np-intro-btns">%s</div>', implode('', $btns)) : '';
+    $intro_tpl = <<<'HTML'
+<section class="np-sec np-intro"><div class="np-intro-box">%s%s%s</div></section>
+HTML;
+
+    return sprintf($intro_tpl, $intro_title_html, $intro_text_html, $intro_btns_html);
 }
 
 /** 文章页右侧栏：本文目录（JS 生成）+ 同栏目热门 */
@@ -1874,8 +1967,9 @@ function lightning_aside_html($article)
     if (!lightning_on('art_aside')) {
         return '';
     }
-    $out = '<div class="np-aside-sticky"><section class="np-aside-box"><h3 class="np-aside-t">本文目录</h3>'
-        . '<ul class="np-toc" id="npToc"><li class="np-toc-empty">正文里的二级标题会自动列在这里</li></ul></section>';
+    $aside_toc_tpl = <<<'HTML'
+<div class="np-aside-sticky"><section class="np-aside-box"><h3 class="np-aside-t">本文目录</h3><ul class="np-toc" id="npToc"><li class="np-toc-empty">正文里的二级标题会自动列在这里</li></ul></section>%s</div>
+HTML;
     $arts = array();
     if (is_object($article)) {
         $arts = $zbp->GetArticleList(
@@ -1886,23 +1980,33 @@ function lightning_aside_html($article)
             null
         );
     }
-    $li = '';
+    $li = array();
     $k = 0;
+    $aside_li_tpl = <<<'HTML'
+<li><a href="%s">%s</a></li>
+HTML;
     foreach ($arts as $a) {
         if (is_object($article) && (int) $a->ID === (int) $article->ID) {
             continue;
         }
         $k++;
-        $li .= '<li><a href="' . lightning_esc($a->Url) . '">' . lightning_esc((string) $a->Title) . '</a></li>';
+        $li[] = sprintf($aside_li_tpl, lightning_esc($a->Url), lightning_esc((string) $a->Title));
         if ($k >= 5) {
             break;
         }
     }
-    if ($li !== '') {
-        $out .= '<section class="np-aside-box"><h3 class="np-aside-t">同栏目文章</h3><ul class="np-aside-list">' . $li . '</ul></section>';
+    $list_html = '';
+    if ($li !== array()) {
+        $aside_list_tpl = <<<'HTML'
+<section class="np-aside-box"><h3 class="np-aside-t">同栏目文章</h3><ul class="np-aside-list">%s</ul></section>
+HTML;
+        $list_html = sprintf($aside_list_tpl, implode('', $li));
     }
-    $out .= '</div>';
-    return '<aside class="np-art-side">' . $out . '</aside>';
+    $aside_tpl = <<<'HTML'
+<aside class="np-art-side">%s</aside>
+HTML;
+
+    return sprintf($aside_tpl, sprintf($aside_toc_tpl, $list_html));
 }
 
 /** 文章页：相关阅读（同分类、排除当前篇，最多 3 篇） */
@@ -1914,23 +2018,26 @@ function lightning_related_html($article)
     }
     $cate = (int) $article->CateID;
     $arts = $zbp->GetArticleList('*', array(array('=', 'log_CateID', $cate)), array('log_PostTime' => 'DESC'), 6, null);
-    $cards = '';
+    $cards = array();
     $n = 0;
     foreach ($arts as $a) {
         if ((int) $a->ID === (int) $article->ID) {
             continue;
         }
-        $cards .= lightning_card_html($a, true, 'content');
+        $cards[] = lightning_card_html($a, true, 'content');
         $n++;
         if ($n >= 3) {
             break;
         }
     }
-    if ($cards === '') {
+    if ($cards === array()) {
         return '';
     }
-    return '<section class="np-sec np-related"><header class="np-block-head"><h2 class="np-block-title">相关阅读</h2>'
-        . '<span class="np-block-sub">RELATED</span></header><div class="np-grid np-grid-3">' . $cards . '</div></section>';
+    $related_tpl = <<<'HTML'
+<section class="np-sec np-related"><header class="np-block-head"><h2 class="np-block-title">相关阅读</h2><span class="np-block-sub">RELATED</span></header><div class="np-grid np-grid-3">%s</div></section>
+HTML;
+
+    return sprintf($related_tpl, implode('', $cards));
 }
 
 /** 站点根地址（优先真实访问域名，避免缓存成 localhost） */
@@ -1990,32 +2097,52 @@ function lightning_sitemap_build($span = 'all')
 
     /* 文件头：全站第 1 份额外输出首页与全部分类 */
     $head = function ($page) use ($span, $host, $freq, $func_url, $zbp) {
-        $x = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+        $rows = array();
+        $url_tpl = <<<'XML'
+<url><loc>%s</loc><lastmod>%s</lastmod><changefreq>%s</changefreq><priority>%s</priority></url>
+XML;
+        $url_nomod_tpl = <<<'XML'
+<url><loc>%s</loc><changefreq>%s</changefreq><priority>%s</priority></url>
+XML;
         if ($page === 1 && $span === 'all') {
-            $x .= '<url><loc>' . htmlspecialchars($host) . '</loc><lastmod>' . date('c') . '</lastmod><changefreq>' . $freq . '</changefreq><priority>1.0</priority></url>' . "\n";
+            $rows[] = sprintf($url_tpl, htmlspecialchars($host), date('c'), $freq, '1.0');
             foreach ($zbp->categorys as $c) {
                 if ((int) $c->ID > 0) {
-                    $x .= '<url><loc>' . htmlspecialchars($func_url($c->Url)) . '</loc><changefreq>' . $freq . '</changefreq><priority>0.6</priority></url>' . "\n";
+                    $rows[] = sprintf($url_nomod_tpl, htmlspecialchars($func_url($c->Url)), $freq, '0.6');
                 }
             }
             if (lightning_on('tags_on')) {
-                $x .= '<url><loc>' . htmlspecialchars($host . 'tags.html') . '</loc><lastmod>' . date('c') . '</lastmod><changefreq>' . $freq . '</changefreq><priority>0.7</priority></url>' . "\n";
+                $rows[] = sprintf($url_tpl, htmlspecialchars($host . 'tags.html'), date('c'), $freq, '0.7');
             }
             /* 独立页面（关于我们 / 联系我们 / 免责声明 / 留言本等） */
             foreach ($zbp->GetPageList() as $pg) {
                 if ((int) $pg->ID > 0 && (int) $pg->Status === 0) {
-                    $x .= '<url><loc>' . htmlspecialchars($func_url($pg->Url)) . '</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>' . "\n";
+                    $rows[] = sprintf($url_nomod_tpl, htmlspecialchars($func_url($pg->Url)), 'monthly', '0.5');
                 }
             }
         }
-        return $x;
+        $head_tpl = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+%s
+XML;
+
+        return sprintf($head_tpl, $rows !== array() ? implode("\n", $rows) . "\n" : '');
     };
 
     /* 分批读取 + 实时写入，避免一次性把所有文章对象装进内存 */
     $out = array();
     $i = 1;
     $file_count = 0;
-    $buf = $head(1);
+    $buf_head = $head(1);
+    $buf_rows = array();
+    $urlset_close_tpl = <<<'XML'
+%s%s</urlset>
+XML;
+    $art_url_tpl = <<<'XML'
+<url><loc>%s</loc><lastmod>%s</lastmod><changefreq>%s</changefreq><priority>%s</priority></url>
+
+XML;
     $offset = 0;
     while (true) {
         /* Z-Blog 的 limit 数组顺序是 array(offset, count) */
@@ -2038,15 +2165,16 @@ function lightning_sitemap_build($span = 'all')
                 $af = 'yearly';
                 $ap = '0.5';
             }
-            $buf .= '<url><loc>' . htmlspecialchars($func_url($a->Url)) . '</loc><lastmod>' . date('c', (int) $a->PostTime) . '</lastmod><changefreq>' . $af . '</changefreq><priority>' . $ap . '</priority></url>' . "\n";
+            $buf_rows[] = sprintf($art_url_tpl, htmlspecialchars($func_url($a->Url)), date('c', (int) $a->PostTime), $af, $ap);
             $file_count++;
             if ($file_count >= $file_chunk) {
                 $file = ZBP_PATH . 'sitemap-' . $span . '-' . $i . '.xml';
-                $ok = @file_put_contents($file, $buf . '</urlset>');
+                $ok = @file_put_contents($file, sprintf($urlset_close_tpl, $buf_head, implode('', $buf_rows)));
                 $out[] = array('file' => basename($file), 'url' => $host . basename($file), 'count' => $file_count, 'ok' => $ok !== false);
                 $i++;
                 $file_count = 0;
-                $buf = $head($i);
+                $buf_head = $head($i);
+                $buf_rows = array();
             }
         }
         $offset += count($arts);
@@ -2057,7 +2185,7 @@ function lightning_sitemap_build($span = 'all')
     /* 收尾：没有写满的最后一份（空站时也要落一份空 urlset） */
     if ($file_count > 0 || count($out) === 0) {
         $file = ZBP_PATH . 'sitemap-' . $span . '-' . $i . '.xml';
-        $ok = @file_put_contents($file, $buf . '</urlset>');
+        $ok = @file_put_contents($file, sprintf($urlset_close_tpl, $buf_head, implode('', $buf_rows)));
         $out[] = array('file' => basename($file), 'url' => $host . basename($file), 'count' => $file_count, 'ok' => $ok !== false);
     }
     $pages = $i;
@@ -2077,11 +2205,20 @@ function lightning_sitemap_build($span = 'all')
         foreach ($out as $row) {
             $keep[] = $row['file'];
         }
-        $index = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+        $index_rows = array();
+        $sitemap_item_tpl = <<<'XML'
+<sitemap><loc>%s</loc><lastmod>%s</lastmod></sitemap>
+
+XML;
         foreach ($keep as $bn) {
-            $index .= '<sitemap><loc>' . htmlspecialchars($host . $bn) . '</loc><lastmod>' . date('c') . '</lastmod></sitemap>' . "\n";
+            $index_rows[] = sprintf($sitemap_item_tpl, htmlspecialchars($host . $bn), date('c'));
         }
-        $index .= '</sitemapindex>';
+        $index_tpl = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+%s</sitemapindex>
+XML;
+        $index = sprintf($index_tpl, implode('', $index_rows));
         $ok = @file_put_contents(ZBP_PATH . 'sitemap.xml', $index);
         array_unshift($out, array('file' => 'sitemap.xml', 'url' => $host . 'sitemap.xml', 'count' => count($keep), 'ok' => $ok !== false));
         $keep[] = 'sitemap.xml';
@@ -2253,7 +2390,11 @@ function lightning_ad_box($key, $cls = '')
     $desk = trim((string) lightning_get($key));
     // 手机端隐藏：加 np-ad-desk，窄屏（≤768px）CSS 会把这一块隐藏
     $moff = (lightning_get($key . '_moff') === '1');
-    return '<div class="' . trim('np-ad ' . $cls . ($moff ? ' np-ad-desk' : '')) . '">' . $desk . '</div>';
+    $ad_tpl = <<<'HTML'
+<div class="%s">%s</div>
+HTML;
+
+    return sprintf($ad_tpl, trim(sprintf('np-ad %s%s', $cls, $moff ? ' np-ad-desk' : '')), $desk);
 }
 
 /** 把配置与各区块注入模板变量 */
@@ -2402,17 +2543,22 @@ function lightning_tags_payload()
     };
 
     /* 标签胶囊列表 */
-    $list_html = '';
+    $list_html = array();
+    $chip_tpl = <<<'HTML'
+<a class="np-chip" href="%s" title="%s · %d 篇">%s<span class="np-chip-n">%d</span></a>
+HTML;
     foreach ($list as $t) {
         $n = (int) $t->Count;
-        $list_html .= '<a class="np-chip" href="' . $esc($t->Url) . '" title="' . $esc($t->Name) . ' · ' . $n . ' 篇">'
-            . $esc($t->Name) . '<span class="np-chip-n">' . $n . '</span></a>';
+        $list_html[] = sprintf($chip_tpl, $esc($t->Url), $esc($t->Name), $n, $esc($t->Name), $n);
     }
 
     /* 热门标签云：只有没搜索时才出，取前 120 个，按排名分 5 档字号 */
-    $cloud_html = '';
+    $cloud_html = array();
     if ($q === '') {
         $hot = $zbp->GetTagList('*', array(array('>=', 'tag_Count', $min)), array('tag_Count' => 'DESC'), array(0, 120), null);
+        $cloud_tpl = <<<'HTML'
+<a class="np-cloud-a np-w%d" href="%s" title="%s · %d 篇">%s</a>
+HTML;
         $i = 0;
         foreach ($hot as $t) {
             if ($i < 10) {
@@ -2426,7 +2572,7 @@ function lightning_tags_payload()
             } else {
                 $w = 1;
             }
-            $cloud_html .= '<a class="np-cloud-a np-w' . $w . '" href="' . $esc($t->Url) . '" title="' . $esc($t->Name) . ' · ' . (int) $t->Count . ' 篇">' . $esc($t->Name) . '</a>';
+            $cloud_html[] = sprintf($cloud_tpl, $w, $esc($t->Url), $esc($t->Name), (int) $t->Count, $esc($t->Name));
             $i++;
         }
     }
@@ -2434,45 +2580,63 @@ function lightning_tags_payload()
     /* 分页条 */
     $pager_html = '';
     if ($page_all > 1) {
-        $pager_html .= '<nav class="np-pagebar np-tags-pager" aria-label="标签分页">';
-        if ($page > 1) {
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $page - 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">上一页</a>';
-        }
+        $pg_prev_tpl = <<<'HTML'
+<a class="np-pg-btn" href="%s">上一页</a>
+HTML;
+        $pg_next_tpl = <<<'HTML'
+<a class="np-pg-btn" href="%s">下一页</a>
+HTML;
+        $pg_num_tpl = <<<'HTML'
+<a class="np-pg-btn" href="%s">%d</a>
+HTML;
+        $pg_now_tpl = <<<'HTML'
+<span class="np-pg-now">%d</span>
+HTML;
+        $pg_dot_tpl = <<<'HTML'
+<span class="np-pg-dot">…</span>
+HTML;
+        $pager_rows = array();
         $span = 4;
         $start = max(1, $page - $span);
         $end = min($page_all, $page + $span);
+        if ($page > 1) {
+            $pager_rows[] = sprintf($pg_prev_tpl, $esc(lightning_tags_url(array('p' => $page - 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))));
+        }
         if ($start > 1) {
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">1</a>';
+            $pager_rows[] = sprintf($pg_num_tpl, $esc(lightning_tags_url(array('q' => $q, 's' => $sort === 'hot' ? '' : $sort))), 1);
             if ($start > 2) {
-                $pager_html .= '<span class="np-pg-dot">…</span>';
+                $pager_rows[] = $pg_dot_tpl;
             }
         }
         for ($i = $start; $i <= $end; $i++) {
             if ($i === $page) {
-                $pager_html .= '<span class="np-pg-now">' . $i . '</span>';
+                $pager_rows[] = sprintf($pg_now_tpl, $i);
             } else {
-                $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $i, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">' . $i . '</a>';
+                $pager_rows[] = sprintf($pg_num_tpl, $esc(lightning_tags_url(array('p' => $i, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))), $i);
             }
         }
         if ($end < $page_all) {
             if ($end < $page_all - 1) {
-                $pager_html .= '<span class="np-pg-dot">…</span>';
+                $pager_rows[] = $pg_dot_tpl;
             }
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $page_all, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">' . $page_all . '</a>';
+            $pager_rows[] = sprintf($pg_num_tpl, $esc(lightning_tags_url(array('p' => $page_all, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))), $page_all);
         }
         if ($page < $page_all) {
-            $pager_html .= '<a class="np-pg-btn" href="' . $esc(lightning_tags_url(array('p' => $page + 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))) . '">下一页</a>';
+            $pager_rows[] = sprintf($pg_next_tpl, $esc(lightning_tags_url(array('p' => $page + 1, 'q' => $q, 's' => $sort === 'hot' ? '' : $sort))));
         }
-        $pager_html .= '</nav>';
+        $pager_tpl = <<<'HTML'
+<nav class="np-pagebar np-tags-pager" aria-label="标签分页">%s</nav>
+HTML;
+        $pager_html = sprintf($pager_tpl, implode('', $pager_rows));
     }
 
     /* 统计行 */
-    $stat = '共 ' . $total . ' 个标签';
+    $stat = sprintf('共 %d 个标签', $total);
     if ($min > 1) {
-        $stat .= '（仅列出被 ' . $min . ' 篇以上文章使用的）';
+        $stat = sprintf('%s（仅列出被 %d 篇以上文章使用的）', $stat, $min);
     }
     if ($q !== '') {
-        $stat = '「' . $q . '」匹配到 ' . $total . ' 个标签';
+        $stat = sprintf('「%s」匹配到 %d 个标签', $q, $total);
     }
 
     return array(
@@ -2485,8 +2649,8 @@ function lightning_tags_payload()
         'page_all'     => $page_all,
         'total'        => $total,
         'url'          => lightning_tags_url(),
-        'list'         => $list_html,
-        'cloud'        => $cloud_html,
+        'list'         => implode('', $list_html),
+        'cloud'        => implode('', $cloud_html),
         'pager'        => $pager_html,
         'sub'          => $q !== '' ? 'SEARCH' : ($sort === 'name' ? 'A-Z' : 'ALL'),
         'canonical'    => lightning_tags_url($page > 1 ? array('p' => $page) : array()),
@@ -2626,8 +2790,11 @@ function lightning_gb_avatar_html($name, $seed = 0, $size = '')
     $i = (int) (abs(crc32($name . '|' . $seed)) % count($pal));
     $c = $pal[$i];
     $cls = 'np-gb-avatar' . ($size === 'sm' ? ' np-gb-avatar-sm' : '');
-    return '<span class="' . $cls . '" style="background:linear-gradient(135deg,' . $c[0] . ',' . $c[1] . ')" aria-hidden="true">'
-        . htmlspecialchars($initial, ENT_QUOTES, 'UTF-8') . '</span>';
+    $avatar_tpl = <<<'HTML'
+<span class="%s" style="background:linear-gradient(135deg,%s,%s)" aria-hidden="true">%s</span>
+HTML;
+
+    return sprintf($avatar_tpl, $cls, $c[0], $c[1], htmlspecialchars($initial, ENT_QUOTES, 'UTF-8'));
 }
 
 /** 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 年月日 */
@@ -2714,7 +2881,11 @@ function lightning_gb_linkify($text)
             function ($m) {
                 $path = $m[1] === '' ? '/' : $m[1];
                 $url = htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
-                return '<a class="np-gb-link" href="' . $url . '">' . htmlspecialchars($m[0], ENT_QUOTES, 'UTF-8') . '</a>';
+                $gb_link_tpl = <<<'HTML'
+<a class="np-gb-link" href="%s">%s</a>
+HTML;
+
+                return sprintf($gb_link_tpl, $url, htmlspecialchars($m[0], ENT_QUOTES, 'UTF-8'));
             },
             $text
         );
@@ -2725,7 +2896,11 @@ function lightning_gb_linkify($text)
         '~(?<![\w/">])(/(?:post/)?[0-9]{1,12}\.html|/(?:category|tags|tagcloud)[-a-z0-9_/]*\.html)~i',
         function ($m) use ($base) {
             $url = htmlspecialchars($base . $m[1], ENT_QUOTES, 'UTF-8');
-            return '<a class="np-gb-link" href="' . $url . '">' . htmlspecialchars($m[1], ENT_QUOTES, 'UTF-8') . '</a>';
+            $gb_link_tpl = <<<'HTML'
+<a class="np-gb-link" href="%s">%s</a>
+HTML;
+
+            return sprintf($gb_link_tpl, $url, htmlspecialchars($m[1], ENT_QUOTES, 'UTF-8'));
         },
         $text
     );
@@ -2796,7 +2971,11 @@ function lightning_gb_wall($article)
 
     $avatar_html = function ($c, $name, $size) use ($avatar) {
         if ($avatar === 'builtin') {
-            return '<span class="np-gb-avatar np-gb-avatar-img' . ($size === 'sm' ? ' np-gb-avatar-sm' : '') . '" aria-hidden="true">✎</span>';
+            $avatar_builtin_tpl = <<<'HTML'
+<span class="np-gb-avatar np-gb-avatar-img%s" aria-hidden="true">✎</span>
+HTML;
+
+            return sprintf($avatar_builtin_tpl, $size === 'sm' ? ' np-gb-avatar-sm' : '');
         }
         return lightning_gb_avatar_html($name, 0, $size === 'sm' ? 'sm' : '');
     };
@@ -2810,60 +2989,72 @@ function lightning_gb_wall($article)
     };
 
     $html = '';
+    $gb_empty_tpl = <<<'HTML'
+<div class="np-gb-empty"><div class="np-gb-empty-ico">☕</div><p class="np-gb-empty-t">还没有人留言，来占个沙发</p><p class="np-gb-empty-s">说说你的想法、建议，或者只是打个招呼。</p><a class="np-btn-primary" href="#gbform">我要留言</a></div>
+HTML;
+    $gb_card_tpl = <<<'HTML'
+<article class="np-gb-card" id="gb%d"><header class="np-gb-head">%s<div class="np-gb-who"><b>%s</b><span>%s</span></div><span class="np-gb-no">#%d</span></header><div class="np-gb-body">%s</div>%s<footer class="np-gb-foot">%s</footer></article>
+HTML;
+    $gb_replies_tpl = <<<'HTML'
+<div class="np-gb-replies">%s</div>
+HTML;
+    $gb_reply_tpl = <<<'HTML'
+<div class="np-gb-reply" id="gb%d"><header class="np-gb-reply-head">%s<b>%s</b><span class="np-gb-reply-tag">回复</span><span class="np-gb-reply-time">%s</span></header><div class="np-gb-reply-body">%s</div></div>
+HTML;
+    $gb_reply_btn_tpl = <<<'HTML'
+<button type="button" class="np-gb-act np-gb-reply-btn" data-id="%d" data-name="%s" aria-label="回复这条留言"><span class="np-gb-act-ico">↩</span>回复</button>
+HTML;
+    $gb_like_btn_tpl = <<<'HTML'
+<button type="button" class="np-gb-like" data-id="%d" aria-label="点赞"><span class="np-gb-like-ico">♥</span><span class="np-gb-like-num">0</span></button>
+HTML;
     if (!$list) {
-        $html = '<div class="np-gb-empty">'
-            . '<div class="np-gb-empty-ico">☕</div>'
-            . '<p class="np-gb-empty-t">还没有人留言，来占个沙发</p>'
-            . '<p class="np-gb-empty-s">说说你的想法、建议，或者只是打个招呼。</p>'
-            . '<a class="np-btn-primary" href="#gbform">我要留言</a>'
-            . '</div>';
+        $html = $gb_empty_tpl;
     } else {
-        $html .= '<div class="np-gb-grid">';
+        $cards = array();
         $i = 0;
         foreach ($list as $c) {
             $name = $name_of($c);
             $name_html = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
             $no = $top_total - (($page - 1) * $per) - $i;
-            $html .= '<article class="np-gb-card" id="gb' . (int) $c->ID . '">'
-                . '<header class="np-gb-head">'
-                . $avatar_html($c, $name, 'lg')
-                . '<div class="np-gb-who"><b>' . $name_html . '</b><span>' . lightning_gb_ago($c->PostTime) . '</span></div>'
-                . '<span class="np-gb-no">#' . $no . '</span>'
-                . '</header>'
-                . '<div class="np-gb-body">' . lightning_gb_linkify($c->Content) . '</div>';
-
+            $reply_html = '';
             if (!empty($kids[(int) $c->ID])) {
-                $html .= '<div class="np-gb-replies">';
+                $reply_rows = array();
                 foreach ($kids[(int) $c->ID] as $r) {
                     $rn = $name_of($r);
                     $rnh = htmlspecialchars($rn, ENT_QUOTES, 'UTF-8');
-                    $html .= '<div class="np-gb-reply" id="gb' . (int) $r->ID . '">'
-                        . '<header class="np-gb-reply-head">'
-                        . $avatar_html($r, $rn, 'sm')
-                        . '<b>' . $rnh . '</b>'
-                        . '<span class="np-gb-reply-tag">回复</span>'
-                        . '<span class="np-gb-reply-time">' . lightning_gb_ago($r->PostTime) . '</span>'
-                        . '</header>'
-                        . '<div class="np-gb-reply-body">' . lightning_gb_linkify($r->Content) . '</div>'
-                        . '</div>';
+                    $reply_rows[] = sprintf(
+                        $gb_reply_tpl,
+                        (int) $r->ID,
+                        $avatar_html($r, $rn, 'sm'),
+                        $rnh,
+                        lightning_gb_ago($r->PostTime),
+                        lightning_gb_linkify($r->Content)
+                    );
                 }
-                $html .= '</div>';
+                $reply_html = sprintf($gb_replies_tpl, implode('', $reply_rows));
             }
-
-            $html .= '<footer class="np-gb-foot">'
-                . '<button type="button" class="np-gb-act np-gb-reply-btn" data-id="' . (int) $c->ID . '"'
-                . ' data-name="' . $name_html . '" aria-label="回复这条留言">'
-                . '<span class="np-gb-act-ico">↩</span>回复'
-                . '</button>';
+            $foot_rows = array(sprintf($gb_reply_btn_tpl, (int) $c->ID, $name_html));
             if ($like_on) {
-                $html .= '<button type="button" class="np-gb-like" data-id="' . (int) $c->ID . '" aria-label="点赞">'
-                    . '<span class="np-gb-like-ico">♥</span><span class="np-gb-like-num">0</span>'
-                    . '</button>';
+                $foot_rows[] = sprintf($gb_like_btn_tpl, (int) $c->ID);
             }
-            $html .= '</footer></article>';
+            $foot_html = implode('', $foot_rows);
+            $cards[] = sprintf(
+                $gb_card_tpl,
+                (int) $c->ID,
+                $avatar_html($c, $name, 'lg'),
+                $name_html,
+                lightning_gb_ago($c->PostTime),
+                $no,
+                lightning_gb_linkify($c->Content),
+                $reply_html,
+                $foot_html
+            );
             $i++;
         }
-        $html .= '</div>';
+        $gb_grid_tpl = <<<'HTML'
+<div class="np-gb-grid">%s</div>
+HTML;
+        $html_parts = array(sprintf($gb_grid_tpl, implode('', $cards)));
 
         if ($pages > 1) {
             $base = $article->Url;
@@ -2871,24 +3062,40 @@ function lightning_gb_wall($article)
             $url = function ($p) use ($base, $qs) {
                 return $p <= 1 ? $base : $base . $qs . 'np_gbpage=' . $p;
             };
-            $html .= '<nav class="np-pagebar np-gb-pager" aria-label="留言分页">';
-            if ($page > 1) {
-                $html .= '<a class="np-pg-btn" href="' . htmlspecialchars($url($page - 1), ENT_QUOTES, 'UTF-8') . '">上一页</a>';
-            }
+            $gb_pg_prev_tpl = <<<'HTML'
+<a class="np-pg-btn" href="%s">上一页</a>
+HTML;
+            $gb_pg_next_tpl = <<<'HTML'
+<a class="np-pg-btn" href="%s">下一页</a>
+HTML;
+            $gb_pg_num_tpl = <<<'HTML'
+<a class="np-pg-num" href="%s">%d</a>
+HTML;
+            $gb_pg_now_tpl = <<<'HTML'
+<span class="np-pg-now">%d</span>
+HTML;
+            $pager_rows = array();
             $start = max(1, $page - 3);
             $end = min($pages, $start + 6);
+            if ($page > 1) {
+                $pager_rows[] = sprintf($gb_pg_prev_tpl, htmlspecialchars($url($page - 1), ENT_QUOTES, 'UTF-8'));
+            }
             for ($p = $start; $p <= $end; $p++) {
                 if ($p === $page) {
-                    $html .= '<span class="np-pg-now">' . $p . '</span>';
+                    $pager_rows[] = sprintf($gb_pg_now_tpl, $p);
                 } else {
-                    $html .= '<a class="np-pg-num" href="' . htmlspecialchars($url($p), ENT_QUOTES, 'UTF-8') . '">' . $p . '</a>';
+                    $pager_rows[] = sprintf($gb_pg_num_tpl, htmlspecialchars($url($p), ENT_QUOTES, 'UTF-8'), $p);
                 }
             }
             if ($page < $pages) {
-                $html .= '<a class="np-pg-btn" href="' . htmlspecialchars($url($page + 1), ENT_QUOTES, 'UTF-8') . '">下一页</a>';
+                $pager_rows[] = sprintf($gb_pg_next_tpl, htmlspecialchars($url($page + 1), ENT_QUOTES, 'UTF-8'));
             }
-            $html .= '</nav>';
+            $gb_pager_tpl = <<<'HTML'
+<nav class="np-pagebar np-gb-pager" aria-label="留言分页">%s</nav>
+HTML;
+            $html_parts[] = sprintf($gb_pager_tpl, implode('', $pager_rows));
         }
+        $html = implode('', $html_parts);
     }
 
     return array(
@@ -2914,19 +3121,23 @@ function lightning_gb_notice_html()
     if ($txt === '') {
         $txt = "1. 请文明留言，广告、政治敏感与人身攻击会被删除。\n2. 留言审核通过后才会显示，通常几小时内处理。\n3. 邮箱不会公开，只用于必要时回信。";
         if (lightning_on('gb_no_external')) {
-            $txt .= "\n4. 只允许站内链接（本站地址或 /123.html 这类路径），外链会被拦截。";
+            $txt = sprintf("%s\n4. 只允许站内链接（本站地址或 /123.html 这类路径），外链会被拦截。", $txt);
         }
     }
     $lines = preg_split('/\r\n|\r|\n/', $txt);
-    $out = '';
+    $rows = array();
+    $notice_p_tpl = <<<'HTML'
+<p>%s</p>
+HTML;
     foreach ($lines as $line) {
         $line = trim($line);
         if ($line === '') {
             continue;
         }
-        $out .= '<p>' . htmlspecialchars($line, ENT_QUOTES, 'UTF-8') . '</p>';
+        $rows[] = sprintf($notice_p_tpl, htmlspecialchars($line, ENT_QUOTES, 'UTF-8'));
     }
-    return $out;
+
+    return implode('', $rows);
 }
 
 /** 命中标签云路径时直接渲染，不再走 Z-Blog 默认路由 */
@@ -3358,7 +3569,10 @@ function lightning_theme_submenu()
     global $zbp;
     $theme = isset($zbp->option['ZC_BLOG_THEME']) ? $zbp->option['ZC_BLOG_THEME'] : $zbp->theme;
     $url = $zbp->host . 'zb_users/theme/' . $theme . '/main.php';
-    echo '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">闪电主题设置</a>';
+    $submenu_tpl = <<<'HTML'
+<a href="%s">闪电主题设置</a>
+HTML;
+    echo sprintf($submenu_tpl, htmlspecialchars($url, ENT_QUOTES, 'UTF-8'));
 }
 
 /**
