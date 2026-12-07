@@ -163,6 +163,17 @@ function lightning_defaults()
         'art_cover'         => '1',
         'art_img_shadow'    => '1',
         'art_img_lightbox'  => '1',
+        'art_code_copy'     => '1',             // 正文代码块「复制」按钮
+        'art_readmore'      => '1',             // 长文折叠
+        'art_readmore_h'    => '2',             // 折叠阈值（屏），正文高度超过 N 屏才折叠
+        'art_share'         => '1',             // 文末分享
+        'art_statement'     => "本站部分资源内容为站内原创著作，也有部分基于互联网公开分享整理，版权归原作者所有。\n如侵犯到您的权益，请联系本站，我们会尽快处理，谢谢。转摘请注明出处",
+        'art_like'          => '1',             // 文末点赞（不显示数字，只记访客本地）
+        'art_reward'        => '0',             // 文末打赏，默认关
+        'art_reward_wx'     => '',              // 微信收款码
+        'art_reward_ali'    => '',              // 支付宝收款码
+        'art_reward_qq'     => '',              // QQ 钱包收款码
+        'art_reward_tip'    => '感谢您的支持',
         'ad_head_on'        => '0',
         'ad_head'           => '',
         'ad_hero_on'        => '0',
@@ -956,9 +967,30 @@ HTML;
         if ($len <= 0) {
             $len = 60;
         }
+        /* 首位大卡：图片按 4:3 定高后正文区有固定余高，摘要取更长把这块填满，
+           避免短摘要在一张大卡里留下大片空白；普通卡仍用配置值 */
+        if ($lead) {
+            $len = max($len * 2, 200);
+        }
         $txt = trim(strip_tags((string) $article->Intro));
         if ($txt === '') {
             $txt = trim(strip_tags((string) $article->Content));
+        }
+        /* 大卡：导语太短时用正文开头补足；多数文章的导语就是正文首段，
+           直接拼接会重复，所以先用导语开头做前缀探测，命中就整段改用正文 */
+        if ($lead) {
+            $txt_len = function_exists('mb_strlen') ? mb_strlen($txt, 'UTF-8') : strlen($txt);
+            if ($txt_len < $len) {
+                $more = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $article->Content)));
+                if ($more !== '' && $more !== $txt) {
+                    $probe = function_exists('mb_substr') ? mb_substr($txt, 0, 24, 'UTF-8') : substr($txt, 0, 24);
+                    if ($txt === '' || ($probe !== '' && strpos($more, $probe) !== false)) {
+                        $txt = $more;
+                    } else {
+                        $txt = $txt . ' ' . $more;
+                    }
+                }
+            }
         }
         $txt = trim(preg_replace('/\s+/u', ' ', $txt));
         $full = $txt;

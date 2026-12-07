@@ -423,8 +423,17 @@ if (!is_file($np_css_dir . $np_css . '.css')) {
         $np_css = 'default';
     }
 }
+/* 静态资源版本号跟随文件改动时间，改完无需手动改版本号也能刷掉浏览器缓存 */
+$np_asset_css = @filemtime($np_css_dir . $np_css . '.css');
+$np_asset_js = @filemtime($zbp->usersdir . 'theme/' . $theme . '/script/main.js');
+if (!$np_asset_css) {
+    $np_asset_css = isset($themeinfo['modified']) ? $themeinfo['modified'] : '1';
+}
+if (!$np_asset_js) {
+    $np_asset_js = isset($themeinfo['modified']) ? $themeinfo['modified'] : '1';
+}
 {/php}
-<link rel="stylesheet" href="{$host}zb_users/theme/{$theme}/style/{$np_css}.css?{$themeinfo['modified']}" />
+<link rel="stylesheet" href="{$host}zb_users/theme/{$theme}/style/{$np_css}.css?{$np_asset_css}" />
 {php}
 $np_sep_style = (string) lightning_get('sep_style');
 $np_sep_gap = (int) lightning_get('sep_gap');
@@ -453,5 +462,5 @@ echo sprintf(
 <script src="{$host}zb_system/script/jquery-latest.min.js?v={$version}"></script>
 <script src="{$host}zb_system/script/zblogphp.js?v={$version}"></script>
 <script src="{$host}zb_system/script/c_html_js_add.php?{if isset($html_js_hash)}hash={$html_js_hash}&{/if}v={$version}"></script>
-<script src="{$host}zb_users/theme/{$theme}/script/main.js?v={$themeinfo['modified']}"></script>
+<script src="{$host}zb_users/theme/{$theme}/script/main.js?v={$np_asset_js}"></script>
 {$header}
