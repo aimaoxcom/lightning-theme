@@ -20,6 +20,11 @@ function lightning_defaults()
         'logo_text'         => '闪电',
         'logo_img'          => '',
         'favicon'           => '',
+        'foot_brand'        => '1',    // 页脚左侧显示与顶栏一致的 LOGO 与品牌文字
+        'foot_logo_img'     => '',     // 页脚专用 LOGO，留空回退顶栏 LOGO
+        'foot_logo_text'    => '',     // 已废弃：仅用于把旧配置并入 LOGO 列表第一行名称
+        'foot_link'         => '',     // 页脚 LOGO 点击跳转地址，留空回首页
+        'foot_logos'        => '',     // 页脚更多 LOGO，每行「图片|名称|链接」
         'search_ph'         => '输入关键词搜索…',
         'auth_on'           => '1',
         'login_text'        => '登录',
@@ -2445,11 +2450,230 @@ HTML;
     return sprintf($ad_tpl, trim(sprintf('np-ad %s%s', $cls, $moff ? ' np-ad-desk' : '')), $desk);
 }
 
+/** 页脚 LOGO 列表：解析成 [{img,name,url}]，跳过没图的空行 */
+function lightning_foot_logo_rows()
+{
+    $rows = array();
+    foreach (preg_split('/\r\n|\r|\n/', (string) lightning_get('foot_logos')) as $line) {
+        $line = trim($line);
+        if ($line === '') {
+            continue;
+        }
+        $p = explode('|', $line);
+        $img = isset($p[0]) ? trim($p[0]) : '';
+        $nm = isset($p[1]) ? trim($p[1]) : '';
+        $lk = isset($p[2]) ? trim($p[2]) : '';
+        if ($img === '' && $nm === '' && $lk === '') {
+            continue;
+        }
+        $rows[] = array(
+            'img' => $img,
+            'name' => $nm,
+            'url' => $lk,
+        );
+    }
+
+    return $rows;
+}
+
+/** 页脚 LOGO 区：第一行是本站（大图 + 品牌文字），其余横排为友情站 LOGO */
+function lightning_foot_logos_html()
+{
+    global $zbp;
+    $rows = lightning_foot_logo_rows();
+    $esc = function ($v) {
+        return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    };
+    if (!$rows) {
+        return '';
+    }
+    $parts = array();
+    $head = array_shift($rows);
+    $brand = trim((string) $head['name']);
+    $head_title = $brand !== '' ? $brand : $zbp->name;
+    $head_link = $head['url'] !== '' ? $head['url'] : $zbp->host;
+    $brand_tpl = <<<'HTML'
+<span class="np-footer-name">%s</span>
+HTML;
+    $head_name = $brand !== '' ? sprintf($brand_tpl, $esc($brand)) : '';
+    if ($head['img'] === '') {
+        if ($brand !== '') {
+            $text_tpl = <<<'HTML'
+<a class="np-footer-logo" href="%s" title="%s">%s</a>
+HTML;
+            $parts[] = sprintf($text_tpl, $esc($head_link), $esc($head_title), $esc($brand));
+        }
+    } else {
+        $head_tpl = <<<'HTML'
+<a class="np-footer-logo" href="%s" title="%s"><img class="np-brand-img" src="%s" alt="%s" loading="lazy" />%s</a>
+HTML;
+        $parts[] = sprintf(
+            $head_tpl,
+            $esc($head_link),
+            $esc($head_title),
+            $esc(lightning_img_url($head['img'])),
+            $esc($head_title),
+            $head_name
+        );
+    }
+    if ($rows) {
+        $item_tpl = <<<'HTML'
+<a class="np-foot-logo" href="%s" target="_blank" rel="noopener" title="%s"><img src="%s" alt="%s" loading="lazy" />%s</a>
+HTML;
+        $name_tpl = <<<'HTML'
+<span class="np-foot-name">%s</span>
+HTML;
+        $items = array();
+        foreach ($rows as $r) {
+            $img = trim((string) $r['img']);
+            if ($img === '') {
+                continue;
+            }
+            $name = trim((string) $r['name']);
+            $items[] = sprintf(
+                $item_tpl,
+                $esc($r['url'] !== '' ? $r['url'] : $zbp->host),
+                $esc($name),
+                $esc(lightning_img_url($img)),
+                $esc($name),
+                $name !== '' ? sprintf($name_tpl, $esc($name)) : ''
+            );
+        }
+        if ($items) {
+            $wrap_tpl = <<<'HTML'
+<div class="np-foot-logos">%s</div>
+HTML;
+            $parts[] = sprintf($wrap_tpl, implode('', $items));
+        }
+    }
+
+    return implode('', $parts);
+}
+
+/** 老配置迁移（幂等）：独立站点 LOGO / 品牌文字并入 LOGO 列表第一行 */
+function lightning_logo_migrate()
+{
+    global $zbp;
+    $cfg = $zbp->Config('Lightning');
+    $dirty = false;
+    $img = trim((string) $cfg->foot_logo_img);
+    if ($img !== '' && trim((string) $cfg->foot_logos) === '') {
+        $cfg->foot_logos = $img . '||' . trim((string) $cfg->foot_link);
+        $cfg->foot_logo_img = '';
+        $cfg->foot_link = '';
+        $dirty = true;
+    }
+    $txt = trim((string) $cfg->foot_logo_text);
+    if ($txt !== '') {
+        $lines = array();
+        foreach (preg_split('/\r\n|\r|\n/', (string) $cfg->foot_logos) as $line) {
+            $line = trim($line);
+            if ($line !== '') {
+                $lines[] = $line;
+            }
+        }
+        if ($lines) {
+            $p = explode('|', $lines[0]);
+            $p[0] = isset($p[0]) ? trim($p[0]) : '';
+            $p[1] = isset($p[1]) ? trim($p[1]) : '';
+            $p[2] = isset($p[2]) ? trim($p[2]) : '';
+            if ($p[1] === '') {
+                $p[1] = $txt;
+                $lines[0] = implode('|', $p);
+                $cfg->foot_logos = implode("\n", $lines);
+            }
+        }
+        $cfg->foot_logo_text = '';
+        $dirty = true;
+    }
+    if ($dirty) {
+        $zbp->SaveConfig('Lightning');
+    }
+}
+
+/** 收集一行配置里引用的 img/custom 文件，返回 [相对路径 => 1] */
+function lightning_logo_paths($raw)
+{
+    $set = array();
+    foreach (preg_split('/\r\n|\r|\n/', (string) $raw) as $line) {
+        $line = trim($line);
+        if ($line === '') {
+            continue;
+        }
+        $p = explode('|', $line);
+        $img = trim((string) $p[0]);
+        if ($img !== '') {
+            $set[$img] = 1;
+        }
+    }
+
+    return $set;
+}
+
+/** 该文件是否还被主题配置里任意字段引用 */
+function lightning_rel_in_use($rel)
+{
+    global $zbp;
+    $cfg = $zbp->Config('Lightning');
+    foreach (lightning_defaults() as $k => $v) {
+        $val = $cfg->$k;
+        if (is_string($val) && $val !== '' && strpos($val, $rel) !== false) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/** 保存 LOGO 列表后清理文件：删掉已移除的引用，以及上传后从未保存的孤儿 */
+function lightning_logo_gc($oldRaw, $newRaw)
+{
+    global $zbp;
+    $base = $zbp->usersdir . 'theme/' . $zbp->theme . '/';
+    $dir = $base . 'img/custom';
+    $old = lightning_logo_paths($oldRaw);
+    $new = lightning_logo_paths($newRaw);
+    foreach ($old as $rel => $one) {
+        if (isset($new[$rel]) || lightning_rel_in_use($rel)) {
+            continue;
+        }
+        if (strpos($rel, 'img/custom/') !== 0) {
+            continue;
+        }
+        $abs = $base . $rel;
+        if (is_file($abs)) {
+            @unlink($abs);
+        }
+    }
+    // 上传了但没点保存就被刷新的：文件名带 logo_new- 前缀，半小时前上传的才算孤儿
+    if (is_dir($dir)) {
+        $dh = @opendir($dir);
+        if ($dh) {
+            while (($f = readdir($dh)) !== false) {
+                if ($f === '.' || $f === '..' || strpos($f, 'logo_new-') !== 0) {
+                    continue;
+                }
+                $abs = $dir . '/' . $f;
+                if (!is_file($abs) || time() - @filemtime($abs) < 86400) {
+                    continue;
+                }
+                $rel = 'img/custom/' . $f;
+                if (isset($new[$rel]) || lightning_rel_in_use($rel)) {
+                    continue;
+                }
+                @unlink($abs);
+            }
+            closedir($dh);
+        }
+    }
+}
+
 /** 把配置与各区块注入模板变量 */
 function lightning_template_display(&$template, &$entryPage)
 {
     global $zbp;
-    $img_keys = array('logo_img', 'favicon', 'hero_bg');
+    lightning_logo_migrate();
+    $img_keys = array('logo_img', 'favicon', 'hero_bg', 'foot_logo_img');
     foreach (lightning_defaults() as $k => $v) {
         // 标签云的 tags_* 配置由 np_tags_* 单独注入，这里跳过，避免空值覆盖模板标签
         if (strpos($k, 'tags_') === 0) {
@@ -2461,6 +2685,7 @@ function lightning_template_display(&$template, &$entryPage)
         }
         $template->SetTags('np_' . $k, $val);
     }
+    $template->SetTags('np_foot_logos_html', lightning_foot_logos_html());
     $template->SetTags('np_slider', lightning_slider_html());
     $template->SetTags('np_sub', lightning_sub_html());
     $template->SetTags('np_picks', lightning_picks_html());

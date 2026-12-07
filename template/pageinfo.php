@@ -45,8 +45,9 @@ if (lightning_on('art_img_lightbox')) {
 if ($np_al === 'contact') {
     foreach ($np_sections as $np_k => $np_s) {
         $np_sections[$np_k]['body'] = preg_replace_callback('#<ul[^>]*>([^<]*(?:<(?!/ul>)[^<]*)*)</ul>#is', function ($m) {
-            $items = '';
+            $items = array();
             if (preg_match_all('#<li[^>]*>([^<]*(?:<(?!/li>)[^<]*)*)</li>#is', $m[1], $mm)) {
+                $card_tpl = '<div class="np-ch-card"><span class="np-ch-tag">%s</span><div class="np-ch-desc">%s</div></div>';
                 foreach ($mm[1] as $li) {
                     $t = '';
                     $d = $li;
@@ -57,41 +58,47 @@ if ($np_al === 'contact') {
                         $t = $mc[1];
                         $d = trim(preg_replace('#^[^：:]{1,12}[：:]#u', '', trim($li), 1));
                     }
-                    $items .= '<div class="np-ch-card"><span class="np-ch-tag">' . htmlspecialchars($t, ENT_QUOTES, 'UTF-8') . '</span>'
-                        . '<div class="np-ch-desc">' . $d . '</div></div>';
+                    $items[] = sprintf($card_tpl, htmlspecialchars($t, ENT_QUOTES, 'UTF-8'), $d);
                 }
             }
-            return '<div class="np-ch-grid">' . $items . '</div>';
+            return sprintf('<div class="np-ch-grid">%s</div>', implode('', $items));
         }, $np_s['body']);
     }
 }
 
-$np_flow = '';
+$np_flow_parts = array();
 if ($np_lead !== '') {
-    $np_flow .= '<div class="np-inf-lead">' . $np_lead . '</div>';
+    $np_flow_parts[] = sprintf('<div class="np-inf-lead">%s</div>', $np_lead);
 }
+$np_sec_tpl = '<section class="np-inf-sec"><div class="np-inf-no" aria-hidden="true">%s</div><div class="np-inf-main"><h2 class="np-inf-h" id="%s">%s</h2><div class="np-inf-body">%s</div></div></section>';
 foreach ($np_sections as $np_s) {
-    $np_flow .= '<section class="np-inf-sec">'
-        . '<div class="np-inf-no" aria-hidden="true">' . $np_s['no'] . '</div>'
-        . '<div class="np-inf-main">'
-        . '<h2 class="np-inf-h" id="' . $np_s['id'] . '">' . htmlspecialchars($np_s['title'], ENT_QUOTES, 'UTF-8') . '</h2>'
-        . '<div class="np-inf-body">' . $np_s['body'] . '</div>'
-        . '</div></section>';
+    $np_flow_parts[] = sprintf(
+        $np_sec_tpl,
+        $np_s['no'],
+        $np_s['id'],
+        htmlspecialchars($np_s['title'], ENT_QUOTES, 'UTF-8'),
+        $np_s['body']
+    );
 }
+$np_flow = implode('', $np_flow_parts);
 
-$np_pg_toc = '';
+$np_toc_parts = array();
+$np_toc_tpl = '<a class="np-info-toc-a" href="#%s" data-sec="%s"><span>%s</span>%s</a>';
 foreach ($np_prep['toc'] as $np_i => $np_it) {
-    $np_pg_toc .= '<a class="np-info-toc-a" href="#' . $np_it['id'] . '" data-sec="' . $np_it['id'] . '"><span>' . sprintf('%02d', $np_i + 1) . '</span>' . htmlspecialchars($np_it['text']) . '</a>';
+    $np_toc_parts[] = sprintf($np_toc_tpl, $np_it['id'], $np_it['id'], sprintf('%02d', $np_i + 1), htmlspecialchars($np_it['text']));
 }
+$np_pg_toc = implode('', $np_toc_parts);
 
-$np_pg_links = '';
+$np_link_parts = array();
+$np_link_tpl = '<a class="np-info-link" href="%s"><span>%s</span><em>→</em></a>';
 foreach (lightning_footer_page_defs() as $np_nm => $np_a) {
     if (strtolower($np_a) === $np_al) { continue; }
     $np_other = lightning_footer_find_page($np_a, $np_nm);
     if ($np_other) {
-        $np_pg_links .= '<a class="np-info-link" href="' . htmlspecialchars($np_other->Url) . '"><span>' . htmlspecialchars($np_nm) . '</span><em>→</em></a>';
+        $np_link_parts[] = sprintf($np_link_tpl, htmlspecialchars($np_other->Url), htmlspecialchars($np_nm));
     }
 }
+$np_pg_links = implode('', $np_link_parts);
 
 $np_gb_url = '';
 foreach ($zbp->GetPageList() as $np_page) {

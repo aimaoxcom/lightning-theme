@@ -66,7 +66,7 @@ export default [
             'no-useless-escape': 0,
             'comma-dangle': [1, 'always-multiline'],
             'arrow-parens': [1, 'as-needed', { 'requireForBlockBody': true }],
-            'no-unused-vars': [1, { 'args': 'none' }],
+            'no-unused-vars': [1, { 'args': 'none', 'caughtErrors': 'none' }],
             'space-before-function-paren': [1, { 'anonymous': 'never', 'asyncArrow': 'always', 'named': 'never' }],
             'no-irregular-whitespace': [2, { 'skipStrings': true, 'skipRegExps': true }],
         },

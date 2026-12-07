@@ -13,6 +13,7 @@ if (!$zbp->CheckRights('root')) {
 }
 
 $cfg = $zbp->Config('Lightning');
+lightning_logo_migrate();
 $def = lightning_defaults();
 $msg = '';
 $version = isset($zbp->themeinfo['version']) ? $zbp->themeinfo['version'] : '1.3.0';
@@ -178,7 +179,7 @@ if (isset($_POST['np_ajax']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         @chmod($dir . '/' . $name, 0644);
         $rel = 'img/custom/' . $name;
-        if (!in_array($field, array('slider_new', 'sub_new'), true)) {
+        if (!in_array($field, array('slider_new', 'sub_new', 'logo_new'), true)) {
             $cfg->$field = $rel;
             $zbp->SaveConfig('Lightning');
         }
@@ -402,6 +403,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['np_save'])) {
         }
         $cfg->footer_links = $lines ? implode("\n", $lines) : '-';
     }
+    // 页脚 LOGO 列表：逐行「图片|名称|链接」；保存后清理不再引用的图片文件
+    if (!empty($_POST['np_flogo_has'])) {
+        $old_logos = (string) $cfg->foot_logos;
+        $lines = array();
+        if (isset($_POST['np_flogo_img']) && is_array($_POST['np_flogo_img'])) {
+            foreach ($_POST['np_flogo_img'] as $i => $img) {
+                $img = trim((string) $img);
+                $nm = isset($_POST['np_flogo_name'][$i]) ? trim((string) $_POST['np_flogo_name'][$i]) : '';
+                $lk = isset($_POST['np_flogo_url'][$i]) ? trim((string) $_POST['np_flogo_url'][$i]) : '';
+                if ($img === '' && $nm === '' && $lk === '') {
+                    continue;
+                }
+                $lines[] = $img . '|' . $nm . '|' . $lk;
+            }
+        }
+        $cfg->foot_logos = implode("\n", $lines);
+        lightning_logo_gc($old_logos, (string) $cfg->foot_logos);
+    }
     // 小图文指定文章或页面：逐行网址（最多两条），可追加「|图片地址」自定封面
     if (!empty($_POST['np_sub_has'])) {
         $lines = array();
@@ -524,6 +543,10 @@ $tabs = array(
             'logo_img' => array('t' => 'image', 'label' => 'LOGO 图片', 'help' => '上传后替代左侧 SVG 闪电方块；建议 PNG 透明底，高度 36~48px'),
             'favicon' => array('t' => 'image', 'label' => 'Favicon', 'help' => '浏览器标签小图标，建议 32×32 或 64×64 的 png / ico'),
             '_basic_g2' => array('t' => 'group_end'),
+            '_basic_gf1' => array('t' => 'group_begin', 'label' => '页脚 LOGO', 'help' => '页脚左侧的 LOGO 区。第一行是本站，它的名称会以品牌大字显示在图右边；后面的行用来放友情站点的 LOGO。', 'tone' => 'green'),
+            'foot_brand' => array('t' => 'switch', 'label' => '页脚显示 LOGO 区', 'help' => '关闭后整块不显示，页脚回到居中布局'),
+            'foot_logos' => array('t' => 'logorows', 'label' => 'LOGO 列表', 'help' => '每行一个：点左侧小图上传/更换，可填名称与链接（留空则回首页）。第一行是本站（大图 + 名称作品牌文字），其余在它下面一行一个上下排列，名称显示在各自 LOGO 右侧'),
+            '_basic_gf2' => array('t' => 'group_end'),
             '_basic_g3' => array('t' => 'group_begin', 'label' => '搜索框', 'help' => '顶栏搜索框里那行灰色提示字。', 'tone' => 'blue'),
             'search_ph' => array('t' => 'text', 'label' => '搜索提示语', 'help' => '搜索框灰色占位文字'),
             '_basic_g4' => array('t' => 'group_end'),
@@ -890,6 +913,20 @@ if (empty($foot_rows)) {
         array('name' => '网站地图', 'url' => ''),
     );
 }
+/* 页脚 LOGO 解析成编辑行 */
+$logo_rows = array();
+foreach (preg_split('/\r\n|\r|\n/', (string) lightning_get('foot_logos')) as $line) {
+    $line = trim($line);
+    if ($line === '') {
+        continue;
+    }
+    $p = explode('|', $line);
+    $logo_rows[] = array(
+        'img' => isset($p[0]) ? $p[0] : '',
+        'name' => isset($p[1]) ? $p[1] : '',
+        'url' => isset($p[2]) ? $p[2] : '',
+    );
+}
 /* 幻灯解析成编辑行 */
 $sl_rows = array();
 foreach (preg_split('/\r\n|\r|\n/', (string) lightning_get('slider_images')) as $line) {
@@ -1139,6 +1176,18 @@ require ZBP_PATH . 'zb_system/admin/admin_top.php';
 .np-foot-row input:nth-of-type(1){flex:0 1 200px}
 .np-foot-row input:nth-of-type(2){flex:1 1 320px}
 .np-rep .np-thumb{width:84px;height:47px}
+.np-rep .np-thumb-sm{width:34px;height:34px;background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#fff;cursor:pointer}
+.np-logo-box{width:72px;height:40px;box-sizing:border-box;flex:0 0 auto;border:1px dashed #dfe2e8;border-radius:6px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;padding:3px}
+.np-logo-box img{max-width:100%;max-height:100%;display:block;object-fit:contain}
+.np-logo-box.is-empty::after{content:'+';color:#b8bfc9;font-size:18px;line-height:1}
+.np-logo-box:hover{border-color:#ff6a00}
+.np-brandrow .np-in-sm{max-width:150px}
+.np-brandrow .np-in{max-width:140px}
+.np-logo-row{display:grid;grid-template-columns:72px minmax(80px,1fr) minmax(110px,1.5fr) auto;gap:8px;align-items:center}
+@media (max-width:640px){.np-logo-row{grid-template-columns:72px 1fr auto}}
+.np-logo-row .np-btn{padding:0 10px;height:30px;font-size:12px;flex:0 0 auto}
+.np-logo-row input[type="text"]{flex:1 1 110px;min-width:80px}
+.np-brandrow input[type="file"],.np-logo-row input[type="file"]{display:none}
 .np-note{padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:14px}
 .np-note.ok{background:#eefbf2;border:1px solid #c9eed5;color:#1e7e42}
 .np-table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -1588,6 +1637,22 @@ foreach ($np_ad_demo as $dk => $dm) {
             <span class="np-admeta"><?php echo lightning_h($dm['name']); ?> · <?php echo lightning_h($dm['size']); ?></span>
           </div>
           <?php } ?>
+        <?php } elseif ($t === 'logorows') { ?>
+          <div class="np-il-6d5673" id="npLogoRows">
+            <input type="hidden" name="np_flogo_has" value="1">
+            <?php foreach ($logo_rows as $r) { ?>
+            <?php $rimg_url = $r['img'] === '' ? '' : (strpos($r['img'], 'http') === 0 ? $r['img'] : $theme_url . ltrim($r['img'], '/')); ?>
+            <div class="np-rep rowline np-logo-row">
+              <span class="np-logo-pick"><span class="np-logo-box<?php echo $rimg_url === '' ? ' is-empty' : ''; ?>" data-np-logo-thumb title="点击换图"><?php if ($rimg_url !== '') { ?><img src="<?php echo lightning_h($rimg_url); ?>" alt="" /><?php } ?></span></span>
+              <input type="hidden" name="np_flogo_img[]" value="<?php echo lightning_h($r['img']); ?>" data-np-logo-path>
+              <input type="text" name="np_flogo_name[]" value="<?php echo lightning_h($r['name']); ?>" placeholder="名称（可空）">
+              <input type="text" name="np_flogo_url[]" value="<?php echo lightning_h($r['url']); ?>" placeholder="链接，如 https://example.com">
+              <button type="button" class="np-btn danger" data-np-rmrow>删除</button>
+              <input class="np-il-cb4589" type="file" accept="image/*,.ico,.svg" data-np-file="logo_new">
+            </div>
+            <?php } ?>
+            <button type="button" class="np-btn ghost" id="npAddLogo">+ 添加 LOGO</button>
+          </div>
         <?php } elseif ($t === 'image') { ?>
           <div class="np-imgrow">
             <span class="np-thumb" data-np-thumb="<?php echo $k; ?>" style="<?php echo $val !== '' ? 'background-image:url(' . lightning_h(strpos($val, 'http') === 0 ? $val : $theme_url . ltrim($val, '/')) . ')' : ''; ?>"></span>
@@ -2098,6 +2163,13 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
       sDone();
       return;
     }
+    let lu = e.target.closest('[data-np-logo-up], [data-np-logo-thumb]');
+    if (lu) {
+      let lrow = lu.closest('.np-rep');
+      let lfi = lrow ? lrow.querySelector('[data-np-file="logo_new"]') : null;
+      if (lfi) lfi.click();
+      return;
+    }
     let rm = e.target.closest('[data-np-rmrow]');
     if (rm) {
       let row = rm.closest('.np-rep');
@@ -2134,6 +2206,16 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
             let si = row.querySelector('[data-np-sub-img]');
             if (si) si.value = r.path;
           }
+        } else if (field === 'logo_new') {
+          if (row) {
+            let lp = row.querySelector('[data-np-logo-path]');
+            if (lp) lp.value = r.path;
+            let lt = row.querySelector('[data-np-logo-thumb]');
+            if (lt) {
+              lt.classList.remove('is-empty');
+              lt.innerHTML = '<img src="' + r.url + '" alt="" />';
+            }
+          }
         } else if (field === 'lead_new') {
           if (row) {
             let lc = row.querySelector('[data-np-lead-cover]');
@@ -2160,6 +2242,12 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
     };
     fr.onerror = function () { alert('读取本地图片失败，请换一张试试'); };
     fr.readAsDataURL(file);
+  });
+
+  let addLogo = document.getElementById('npAddLogo');
+  if (addLogo) addLogo.addEventListener('click', function () {
+    document.getElementById('npLogoRows').insertAdjacentHTML('beforeend',
+      '<div class="np-rep rowline np-logo-row"><span class="np-logo-pick"><span class="np-logo-box is-empty" data-np-logo-thumb title="点击换图"></span></span><input type="hidden" name="np_flogo_img[]" value="" data-np-logo-path><input type="text" name="np_flogo_name[]" placeholder="名称（可空）"><input type="text" name="np_flogo_url[]" placeholder="链接，如 https://example.com"><button type="button" class="np-btn danger" data-np-rmrow>删除</button><input class="np-il-cb4589" type="file" accept="image/*,.ico,.svg" data-np-file="logo_new"></div>');
   });
 
   let addToday = document.getElementById('npAddToday');
@@ -2237,11 +2325,12 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
   let addCat = document.getElementById('npAddCat');
   if (addCat) addCat.addEventListener('click', function () {
     let opts = '<option value="0">选择分类…</option>';
-    let list = <?php $o = '';
+    let list = <?php $o = array();
+        $opt_tpl = '<option value="%s">%s</option>';
         foreach ($cate_options as $cid => $clabel) {
-            $o .= '<option value="' . $cid . '">' . lightning_h($clabel) . '</option>';
+            $o[] = sprintf($opt_tpl, $cid, lightning_h($clabel));
         }
-        echo json_encode($o, JSON_UNESCAPED_UNICODE); ?>;
+        echo json_encode(implode('', $o), JSON_UNESCAPED_UNICODE); ?>;
     let box = document.getElementById('npCatRows');
     let btn = document.getElementById('npAddCat');
     let html = '<div class="np-rep"><div class="rowline">' +

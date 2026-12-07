@@ -3,15 +3,24 @@
 {if $type == 'index' || $np_friends_all}{if $np_friends}{$np_friends}{/if}{/if}
 <footer class="np-footer">
   <div class="np-footer-in">
-    <nav class="np-footer-links">{$np_footer_links}</nav>
-    <div class="np-footer-meta">
-      {if $np_icp}<a class="np-footer-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">备案号：{$np_icp}</a>{/if}
+    {if $np_foot_brand}
+    {if $np_foot_logos_html}
+    <div class="np-footer-brand">
+      {$np_foot_logos_html}
     </div>
-    <div class="np-footer-bottom">
-      <span class="np-fb-copy">{$np_copyright}</span>
-      {if $np_foot_contact}<span class="np-fb-contact">{$np_foot_contact}</span>{/if}
-      {if $np_foot_power}<span class="np-fb-power">Powered By {$zblogphphtml}</span>{/if}
-      {if $np_footer_stat}<span class="np-footer-stat">{$np_footer_stat}</span>{/if}
+    {/if}
+    {/if}
+    <div class="np-footer-main">
+      <nav class="np-footer-links">{$np_footer_links}</nav>
+      <div class="np-footer-meta">
+        {if $np_icp}<a class="np-footer-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">备案号：{$np_icp}</a>{/if}
+      </div>
+      <div class="np-footer-bottom">
+        <span class="np-fb-copy">{$np_copyright}</span>
+        {if $np_foot_contact}<span class="np-fb-contact">{$np_foot_contact}</span>{/if}
+        {if $np_foot_power}<span class="np-fb-power">Powered By {$zblogphphtml}</span>{/if}
+        {if $np_footer_stat}<span class="np-footer-stat">{$np_footer_stat}</span>{/if}
+      </div>
     </div>
   </div>
 </footer>

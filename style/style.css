@@ -17,6 +17,16 @@
   --radius:8px;
   --shadow:0 8px 24px rgba(24,28,35,.08);
   --wrap:1200px;
+  /* 字号阶梯（新组件使用，存量不强制替换） */
+  --fs-xs:12px;
+  --fs-sm:12.5px;
+  --fs-base:14px;
+  --fs-md:15px;
+  --fs-h3:17px;
+  --fs-h2:20px;
+  /* 圆角 */
+  --r-sm:6px;
+  --r-card:8px;
 }
 
 *{box-sizing:border-box}
@@ -531,7 +541,7 @@ time{font-style:normal}
 .np-acts{display:flex;justify-content:center;gap:14px;margin:24px 0 0}
 .np-act-btn{
   display:inline-flex;align-items:center;gap:9px;padding:11px 26px;border:1px solid var(--line-2);
-  border-radius:24px;background:linear-gradient(180deg,#fff,#fafbfc);
+  border-radius:999px;background:linear-gradient(180deg,#fff,#fafbfc);
   font-size:14px;font-weight:500;letter-spacing:.01em;color:var(--ink-2);
   cursor:pointer;transition:.2s;box-shadow:0 2px 5px rgba(20,24,31,.05),inset 0 1px 0 #fff;
 }
@@ -544,10 +554,10 @@ time{font-style:normal}
   box-shadow:0 8px 18px rgba(20,24,31,.10);
 }
 .np-act-btn:active{transform:translateY(0);box-shadow:0 1px 2px rgba(20,24,31,.06),inset 0 1px 2px rgba(20,24,31,.04)}
-.np-act-btn.is-like:hover{color:#e0485f;border-color:#f6cdd6;background:#fffafb}
+.np-act-btn.is-like:hover{color:var(--orange);border-color:#ffd0b0;background:#fffcf9}
 .np-act-btn.is-like.is-on{
-  color:#e0485f;border-color:#f6cdd6;background:#fff5f8;
-  box-shadow:0 2px 10px rgba(224,72,95,.12);
+  color:var(--orange);border-color:#ffd0b0;background:var(--orange-soft);
+  box-shadow:0 2px 10px rgba(255,106,0,.14);
 }
 .np-act-btn.is-like.is-on .np-act-ico{fill:currentColor}
 .np-act-btn.is-like.is-pulse .np-act-ico{animation:npBeat .45s ease}
@@ -559,7 +569,7 @@ time{font-style:normal}
   font-variant-numeric:tabular-nums;letter-spacing:0;
 }
 .np-act-btn.is-like.has-n .np-like-cnt{display:inline-block}
-.np-act-btn.is-like.is-on .np-like-cnt{border-left-color:#f3c2cc;color:#e0485f}
+.np-act-btn.is-like.is-on .np-like-cnt{border-left-color:#ffd8bd;color:var(--orange)}
 .np-qr-pop.np-reward-pop{padding:16px 16px 14px}
 .np-reward-panel{width:250px}
 .np-rw-tabs{display:flex;justify-content:center;gap:16px;margin:0 0 14px}
@@ -768,7 +778,14 @@ html.np-dark .np-verify-img{background:#171a20;border-color:var(--line)}
 
 /* ---------- 页脚 ---------- */
 .np-footer{background:#21392f;color:#a9bdb2;margin-top:20px}
-.np-footer-in{max-width:var(--wrap);margin:0 auto;padding:26px 16px 24px;text-align:center}
+.np-footer-in{position:relative;max-width:var(--wrap);margin:0 auto;padding:26px 16px 24px;display:flex;align-items:center;justify-content:space-between;gap:28px;text-align:center}
+.np-footer-brand{position:absolute;left:16px;top:26px;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:12px;text-align:left}
+.np-foot-logos{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.np-foot-logo{display:flex;align-items:center;gap:8px}
+.np-foot-logo img{height:26px;width:auto;display:block;opacity:.85;transition:opacity .2s}
+.np-foot-logo:hover img{opacity:1}
+.np-foot-name{font-size:18px;line-height:1;color:#fff;font-weight:800;letter-spacing:.2px;font-family:inherit}
+.np-footer-main{width:100%;min-width:0}
 .np-footer-links{
   display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0;
   font-size:14px;
@@ -794,6 +811,8 @@ html.np-dark .np-verify-img{background:#171a20;border-color:var(--line)}
 .np-fb-power a{color:#8ea79a;text-decoration:none}
 .np-fb-power a:hover{color:var(--orange)}
 .np-footer-logo{display:flex;align-items:center;gap:10px;color:#fff;font-size:18px;font-weight:800}
+.np-footer-logo .np-brand-mark{width:32px;height:32px;font-size:15px}
+.np-footer-logo .np-brand-img{height:32px;display:block}
 .np-footer-logo .np-brand-mark{width:32px;height:32px;font-size:15px}
 .np-footer-desc{margin:12px 0 0;font-size:12.5px;line-height:1.8;color:#8ea79a;max-width:320px}
 .np-footer-col h4{font-size:13px;color:#fff;margin-bottom:12px;font-weight:600}
@@ -870,8 +889,8 @@ html.np-dark .np-stmt-link a{color:#7d8593}
 html.np-dark .np-act-btn{background:linear-gradient(180deg,#1b2028,#181c23);border-color:#2b313c;color:#b9c0cc}
 html.np-dark .np-act-btn:hover{border-color:#3a414e}
 html.np-dark .np-like-cnt{color:#7c8494}
-html.np-dark .np-act-btn.is-like.is-on .np-like-cnt{border-left-color:#5b3541;color:#f26b83}
-html.np-dark .np-act-btn.is-like.is-on{background:#2a1b21;border-color:#5b3541;color:#f26b83}
+html.np-dark .np-act-btn.is-like.is-on .np-like-cnt{border-left-color:#5a3620;color:#ff8a3d}
+html.np-dark .np-act-btn.is-like.is-on{background:#2a1d14;border-color:#5a3620;color:#ff8a3d}
 html.np-dark .np-rw-code{background:#fff}
 html.np-dark .np-empty{background:var(--card);color:var(--dim)}
 html.np-dark .np-flink{background:#20252e;color:#c3c9d4}
@@ -921,7 +940,7 @@ html.np-dark .np-footer-links .np-flink:hover{background:none;color:var(--orange
   /* 手机端悬浮组：底部居中一排，不再压住右侧正文 */
   .np-dock{
     left:50%;right:auto;bottom:12px;transform:translateX(-50%);
-    flex-direction:row;gap:8px;padding:6px 8px;border-radius:24px;
+    flex-direction:row;gap:8px;padding:6px 8px;border-radius:999px;
     background:rgba(255,255,255,.92);border:1px solid var(--line);
     box-shadow:0 10px 28px -14px rgba(0,0,0,.35);
     -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
@@ -1752,6 +1771,13 @@ html.np-dark .np-view-btn.is-on{background:var(--orange);color:#fff}
 /* 文章页：正文 + 侧栏需要更宽的容器，否则正文被挤窄 */
 .np-body:has(.np-art-cols) .np-wrap{max-width:1120px}
 .np-body:has(.np-art-cols) .np-article{padding-left:0;padding-right:0}
+
+/* 页脚窄屏：品牌块独立成行并居中 */
+@media (max-width:760px){
+  .np-footer-in{flex-direction:column;align-items:center;gap:18px;padding-top:22px}
+  .np-footer-brand{position:static;left:auto;top:auto;justify-content:center;text-align:center}
+  .np-foot-logos{align-items:center}
+}
 
 /* 精选角标：文字取自「精选区标题」 */
 .np-pick .np-card-thumb{position:relative}
