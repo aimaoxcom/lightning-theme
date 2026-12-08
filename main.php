@@ -228,9 +228,10 @@ if (isset($_POST['np_ajax']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $span = 'all';
         }
         $files = lightning_sitemap_build($span);
+        $robots = lightning_robots_sync();
         $cfg->sm_span = $span;
         $zbp->SaveConfig('Lightning');
-        echo json_encode(array('ok' => 1, 'files' => $files));
+        echo json_encode(array('ok' => 1, 'files' => $files, 'robots' => $robots));
         exit;
     }
     if ($act === 'cachestat' || $act === 'cacheclear') {
@@ -374,8 +375,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['np_save'])) {
             $cfg->$k = trim((string) $_POST['np_' . $k]);
         }
     }
-    if (trim((string) $cfg->site_host) === '' && !empty($_SERVER['HTTP_HOST'])) {
+    $sh_site = trim((string) $cfg->site_host);
+    if ($sh_site === '' && !empty($_SERVER['HTTP_HOST'])) {
         $cfg->site_host = 'http://' . $_SERVER['HTTP_HOST'] . '/';
+    } elseif ($sh_site !== '' && $sh_site !== '0' && !preg_match('#^https?://#i', $sh_site)) {
+        // 只填了域名（如 aimaox.com）：补协议与结尾斜杠，否则生成结果会回落旧地址
+        $cfg->site_host = 'https://' . rtrim(ltrim($sh_site, '/'), '/') . '/';
     }
     // 友情链接：多行输入转成「名称|链接」
     if (isset($_POST['np_fl_name']) && is_array($_POST['np_fl_name'])) {
@@ -530,6 +535,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['np_save'])) {
     }
     // 保存后重定向（PRG），避免刷新页面重复提交
     $zbp->SetHint('good', '设置已保存，前台刷新即可看到效果。');
+    /* 本主题的站点地址只影响 sitemap 与 robots；后台上传图片的地址由系统站点地址决定。
+       两边不一致时（尤其系统里还是裸 IP）前台所有上传图片都会裂掉，这里只提醒、不动系统设置。 */
+    $sys_host = trim((string) $zbp->Config('system')->ZC_BLOG_HOST);
+    $own_host = trim((string) $cfg->site_host);
+    if ($sys_host !== '' && $own_host !== '' && $own_host !== '0'
+        && strcasecmp(rtrim($sys_host, '/'), rtrim($own_host, '/')) !== 0) {
+        $zbp->SetHint('bad', '提醒：系统「站点地址」仍是 ' . $sys_host
+            . '，后台上传的图片会按它生成，主题这里的站点地址只影响 sitemap 与 robots。'
+            . '建议到「设置 → 网站设置」把站点地址改成同一个域名。');
+    }
     Redirect('./main.php');
     die();
 }
@@ -1855,7 +1870,7 @@ foreach ($np_ad_demo as $dk => $dm) {
         <div class="np-help">建议日常生成「最近 1 天」，每周一次「最近 7 天」，内容多时定期跑「全站全部生成」</div>
       </div></div>
       <div class="np-r"><div class="np-l">站点地址</div><div class="np-f">
-        <input class="np-in" type="text" name="lightning_site_host" value="<?php $sh = trim((string) lightning_v($cfg, $def, 'site_host')); echo lightning_h($sh === '0' ? '' : $sh); ?>" placeholder="https://your-domain.com/">
+        <input class="np-in" type="text" name="np_site_host" value="<?php $sh = trim((string) lightning_v($cfg, $def, 'site_host')); echo lightning_h($sh === '0' ? '' : $sh); ?>" placeholder="https://your-domain.com/">
         <div class="np-help">生成 sitemap 与后台预览用的完整地址，第一次保存会自动填好；换域名后记得改这里</div>
       </div></div>
       <div class="np-r"><div class="np-l">生成</div><div class="np-f">
@@ -2552,7 +2567,14 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
         links.innerHTML = html || '<div class="np-note">还没有生成过站点地图</div>';
         total = list.reduce(function (s, f) { return s + f.count; }, 0);
       }
-      document.getElementById('npSmStatus').textContent = '生成时间：' + new Date().toLocaleString() + '，共 ' + nfile + ' 个文件 / ' + total + ' 条';
+      /* robots.txt 只在已有该文件且有 Sitemap 行时跟随更新，结果顺带提示 */
+      let rbText = '';
+      if (r.robots === 'updated') rbText = '；robots.txt 的 Sitemap 行已同步为新地址';
+      else if (r.robots === 'same') rbText = '；robots.txt 已是最新，无需改动';
+      else if (r.robots === 'norule') rbText = '；robots.txt 里没有 Sitemap 行，按约定未改动';
+      else if (r.robots === 'local') rbText = '；站点地址解析为本地地址，robots.txt 未改动';
+      else if (r.robots === 'fail') rbText = '；robots.txt 写入失败，请检查文件权限';
+      document.getElementById('npSmStatus').textContent = '生成时间：' + new Date().toLocaleString() + '，共 ' + nfile + ' 个文件 / ' + total + ' 条' + rbText;
     });
   });
   let getPush = document.getElementById('npGetPush');

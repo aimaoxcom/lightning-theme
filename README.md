@@ -1,6 +1,6 @@
 # 闪电 Lightning
 
-一个面向 Z-BlogPHP 1.7 的中文内容门户主题：白底橙调、卡片信息流、首页轮播 + 热门榜 + 栏目聚合，支持夜间模式与移动端。版本 2.2.1。
+一个面向 Z-BlogPHP 1.7 的中文内容门户主题：白底橙调、卡片信息流、首页轮播 + 热门榜 + 栏目聚合，支持夜间模式与移动端。版本 2.2.3。
 
 ## 一、安装
 
@@ -132,7 +132,7 @@
 Lightning/
 ├── include.php              主题核心：配置、缩略图、首页区块、分页、三页工具
 ├── main.php                 后台「闪电主题设置」面板
-├── theme.xml                主题声明（版本 2.2.1）
+├── theme.xml                主题声明（版本 2.2.3）
 ├── README.md
 ├── template/                前台模板（首页/列表/文章/页面/搜索/标签云/留言本/404）
 ├── style/style.css          全站样式（含夜间与响应式）
@@ -203,6 +203,8 @@ find . -name '*.php' -not -path './.git/*' -exec php -l {} \;
 php php-cs-fixer.phar fix --dry-run --diff --config .php-cs-fixer.dist.php .
 npx eslint --config eslint.config.mjs script/main.js
 ```
+
+
 
 
 

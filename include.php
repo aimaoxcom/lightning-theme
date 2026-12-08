@@ -2336,6 +2336,41 @@ XML;
     return $out;
 }
 
+/** 站点地图生成后同步 robots.txt 里的 Sitemap 行
+ *  只在已有 robots.txt 且含 Sitemap: 行时替换该行，其余规则原样保留；
+ *  没有文件、或文件里没有 Sitemap 行，都不创建也不追加。
+ *  返回：updated | same | nofile | norule | fail
+ */
+function lightning_robots_sync()
+{
+    $path = ZBP_PATH . 'robots.txt';
+    if (!is_file($path) || !is_readable($path)) {
+        return 'nofile';
+    }
+    $raw = @file_get_contents($path);
+    if ($raw === false) {
+        return 'fail';
+    }
+    if (!preg_match('/^Sitemap\s*:/mi', $raw)) {
+        return 'norule';
+    }
+    $host = lightning_site_host();
+    /* 命令行或未绑定域名时拿到的是 localhost，写进去会把线上 robots 写坏，直接不动 */
+    if (stripos($host, 'localhost') !== false || stripos($host, '127.0.0.1') !== false) {
+        return 'local';
+    }
+    $line = 'Sitemap: ' . $host . 'sitemap.xml';
+    /* 只替换第一处，避免把分片 sitemap 的其它声明一起冲掉 */
+    $new = preg_replace('/^Sitemap\s*:\s*[^\r\n]*/mi', $line, $raw, 1);
+    if ($new === null || $new === $raw) {
+        return 'same';
+    }
+    if (@file_put_contents($path, $new) === false) {
+        return 'fail';
+    }
+    return 'updated';
+}
+
 /** 取最近文章链接（每行一条），供站长平台主动推送复制 */
 function lightning_push_urls($limit = 500)
 {
