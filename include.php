@@ -1249,14 +1249,50 @@ HTML;
 }
 
 /**
+ * 构建期缓存：只用于「内容不随访问变化」的区块（友链等纯配置输出）。
+ * 输入签名进文件名，配置一改自然换文件；Z-Blog 清缓存时整目录删除即可重建。
+ * 动态内容（留言本、热门榜、最新文章）仍走每次渲染，不进这里。
+ *
+ * @param array    $parts    参与签名的输入（配置原文、开关值等）
+ * @param callable $render   真正生成 HTML 的回调
+ * @return string
+ */
+function lightning_build_html($parts, $render)
+{
+    global $zbp;
+    $dir = $zbp->usersdir . 'cache/lightning/';
+    $file = $dir . 'build-' . md5(implode('|', array_map('strval', (array) $parts))) . '.html';
+    if (is_file($file)) {
+        $html = @file_get_contents($file);
+        if ($html !== false) {
+            return $html;
+        }
+    }
+    $html = (string) call_user_func($render);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    @file_put_contents($file, $html, LOCK_EX);
+
+    return $html;
+}
+
+/**
  * 友链图标（2.0.7 / 2.1.0 起默认关闭）
  * 默认不显示图标，需要时可在后台开启，并可指定图标接口；
  * 接口留空则直连对方站点，加载失败时按设置回退成「域名首字母」彩色方块，避免红叉。
+ * 同一请求内按域名做进程内缓存，重复友链不重复解析。
  */
 function lightning_favicon_html($url)
 {
+    static $memo = array();
+    $ckey = (string) $url . '|' . (string) lightning_get('friend_icon') . '|'
+        . (string) lightning_get('friend_icon_api') . '|' . (string) lightning_get('friend_icon_fb');
+    if (isset($memo[$ckey])) {
+        return $memo[$ckey];
+    }
     if (!lightning_on('friend_icon')) {
-        return '';
+        return $memo[$ckey] = '';
     }
     $host = strtolower((string) parse_url(trim((string) $url), PHP_URL_HOST));
     if ($host === '') {
@@ -1291,45 +1327,58 @@ HTML;
 <span class="np-flink-ic" style="--np-ic:%s">%s<img src="%s" alt="" width="16" height="16" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="%s"></span>
 HTML;
 
-    return sprintf($ic_tpl, $color, $letter_html, lightning_esc($src), $onerr);
+    return $memo[$ckey] = sprintf($ic_tpl, $color, $letter_html, lightning_esc($src), $onerr);
 }
 
-/** 友情链接：每行「名称|链接」 */
+/**
+ * 友情链接：每行「名称|链接」。
+ * 纯配置输出，按「设置原文 + 相关开关」签名做构建期缓存；设置一改自动换缓存。
+ */
 function lightning_friend_html()
 {
     $raw = trim((string) lightning_get('friend_links'));
     if ($raw === '') {
         return '';
     }
-    $items = array();
-    $lines = preg_split('/\r\n|\r|\n/', $raw);
-    foreach ($lines as $line) {
-        $line = trim($line);
-        if ($line === '') {
-            continue;
-        }
-        if (strpos($line, '|') !== false) {
-            list($name, $url) = array_pad(explode('|', $line, 2), 2, '');
-            $u = trim($url);
-            $flink_tpl = <<<'HTML'
+    $sig = array(
+        $raw,
+        (string) lightning_get('friend_title'),
+        (string) lightning_get('friend_icon'),
+        (string) lightning_get('friend_icon_api'),
+        (string) lightning_get('friend_icon_fb'),
+    );
+
+    return lightning_build_html($sig, function () use ($raw) {
+        $items = array();
+        $lines = preg_split('/\r\n|\r|\n/', $raw);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+            if (strpos($line, '|') !== false) {
+                list($name, $url) = array_pad(explode('|', $line, 2), 2, '');
+                $u = trim($url);
+                $flink_tpl = <<<'HTML'
 <a class="np-flink" href="%s" target="_blank" rel="nofollow noopener">%s<span class="np-flink-n">%s</span></a>
 HTML;
-            $items[] = sprintf($flink_tpl, lightning_esc($u), lightning_favicon_html($u), lightning_esc(trim($name)));
-        } else {
-            $flink_tpl = <<<'HTML'
+                $items[] = sprintf($flink_tpl, lightning_esc($u), lightning_favicon_html($u), lightning_esc(trim($name)));
+            } else {
+                $flink_tpl = <<<'HTML'
 <span class="np-flink">%s</span>
 HTML;
-            $items[] = sprintf($flink_tpl, lightning_esc($line));
+                $items[] = sprintf($flink_tpl, lightning_esc($line));
+            }
         }
-    }
-    if ($items === array()) {
-        return '';
-    }
-    $friends_tpl = <<<'HTML'
+        if ($items === array()) {
+            return '';
+        }
+        $friends_tpl = <<<'HTML'
 <section class="np-friends"><header class="np-block-head"><h2 class="np-block-title">%s</h2></header><div class="np-flinks">%s</div></section>
 HTML;
 
-    return sprintf($friends_tpl, lightning_esc(lightning_get('friend_title')), implode('', $items));
+        return sprintf($friends_tpl, lightning_esc(lightning_get('friend_title')), implode('', $items));
+    });
 }
 
 /** 三个固定单页：标题 => 别名 */
@@ -2669,6 +2718,21 @@ function lightning_logo_gc($oldRaw, $newRaw)
     }
 }
 
+/**
+ * 模板重建钩子：固定内容注入为独立模板，编译期生成一次。
+ *
+ * 只放「完全由后台配置决定、不随访问变化」的内容——目前是友情链接（含图标）。
+ * 页脚链接包含站点域名（lightning_site_host），换域名后需要重建才正确，
+ * 因此仍保留在运行期注入，避免编译期固化。
+ * 配置保存后由 main.php 触发 $zbp->BuildTemplate() 重建，前台刷新即生效。
+ *
+ * @param array $templates 模板名 => 未编译源码
+ */
+function lightning_build_fixed_templates(&$templates)
+{
+    $templates['lightning_fixed_friends'] = lightning_friend_html();
+}
+
 /** 把配置与各区块注入模板变量 */
 function lightning_template_display(&$template, &$entryPage)
 {
@@ -3054,10 +3118,15 @@ function lightning_gb_palette()
     );
 }
 
-/** 昵称首字牌头像 HTML */
+/** 昵称首字牌头像 HTML（同一请求内按 昵称|seed|尺寸 复用） */
 function lightning_gb_avatar_html($name, $seed = 0, $size = '')
 {
+    static $memo = array();
     $name = trim((string) $name);
+    $ckey = $name . '|' . $seed . '|' . $size;
+    if (isset($memo[$ckey])) {
+        return $memo[$ckey];
+    }
     $initial = $name === '' ? '客' : mb_substr($name, 0, 1, 'UTF-8');
     $initial = strtoupper($initial);
     $pal = lightning_gb_palette();
@@ -3068,7 +3137,7 @@ function lightning_gb_avatar_html($name, $seed = 0, $size = '')
 <span class="%s" style="background:linear-gradient(135deg,%s,%s)" aria-hidden="true">%s</span>
 HTML;
 
-    return sprintf($avatar_tpl, $cls, $c[0], $c[1], htmlspecialchars($initial, ENT_QUOTES, 'UTF-8'));
+    return $memo[$ckey] = sprintf($avatar_tpl, $cls, $c[0], $c[1], htmlspecialchars($initial, ENT_QUOTES, 'UTF-8'));
 }
 
 /** 相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前 / 年月日 */
@@ -3482,6 +3551,8 @@ function ActivePlugin_Lightning()
     Add_Filter_Plugin('Filter_Plugin_PostArticle_Core', 'lightning_auto_intro');
     Add_Filter_Plugin('Filter_Plugin_Index_Begin', 'lightning_config_heal');
     Add_Filter_Plugin('Filter_Plugin_Admin_Begin', 'lightning_config_heal');
+    /* 固定内容在建模板时注入一次，前台不再每次重算（配置改动由保存处触发重建） */
+    Add_Filter_Plugin('Filter_Plugin_Zbp_BuildTemplate', 'lightning_build_fixed_templates');
     /* 评论验证接管：只在提交评论的请求里注册，登录验证码不受影响 */
     $np_cmt_act = isset($_GET['act']) ? (string) $_GET['act'] : '';
     if ($np_cmt_act === '' && isset($zbp->action)) {

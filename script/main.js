@@ -600,50 +600,50 @@
   }
 
   /* ---------- 微信分享：本地生成二维码（byte 模式 / 纠错 L / 版本 1-10） ---------- */
-  var buildQR = (function() {
-    var EXP = new Array(512), LOG = new Array(256);
+  const buildQR = (function() {
+    let EXP = new Array(512), LOG = new Array(256);
     (function() {
-      var x = 1;
-      for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
-      for (var j = 255; j < 512; j++) EXP[j] = EXP[j - 255];
+      let x = 1;
+      for (let i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+      for (let j = 255; j < 512; j++) EXP[j] = EXP[j - 255];
     })();
     function mul(a, b) { return (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]]; }
 
     /* [ecPerBlock, g1Blocks, g1Data, g2Blocks, g2Data] */
-    var RS = [null,
+    let RS = [null,
       [7, 1, 19, 0, 0], [10, 1, 34, 0, 0], [15, 1, 55, 0, 0], [20, 1, 80, 0, 0], [26, 1, 108, 0, 0],
       [18, 2, 68, 0, 0], [20, 2, 78, 0, 0], [24, 2, 97, 0, 0], [30, 2, 116, 0, 0], [18, 2, 68, 2, 69],
     ];
-    var ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+    let ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
 
     function genPoly(n) {
-      var g = [1];
-      for (var i = 0; i < n; i++) {
-        var ng = new Array(g.length + 1);
-        for (var k = 0; k < ng.length; k++) ng[k] = 0;
-        for (var j = 0; j < g.length; j++) { ng[j] ^= g[j]; ng[j + 1] ^= mul(g[j], EXP[i]); }
+      let g = [1];
+      for (let i = 0; i < n; i++) {
+        let ng = new Array(g.length + 1);
+        for (let k = 0; k < ng.length; k++) ng[k] = 0;
+        for (let j = 0; j < g.length; j++) { ng[j] ^= g[j]; ng[j + 1] ^= mul(g[j], EXP[i]); }
         g = ng;
       }
       return g;
     }
     function rsEncode(data, ecLen) {
-      var g = genPoly(ecLen);
-      var res = data.concat(new Array(ecLen).fill(0));
-      for (var i = 0; i < data.length; i++) {
-        var c = res[i];
-        if (c !== 0) for (var j = 0; j < g.length; j++) res[i + j] ^= mul(g[j], c);
+      let g = genPoly(ecLen);
+      let res = data.concat(new Array(ecLen).fill(0));
+      for (let i = 0; i < data.length; i++) {
+        let c = res[i];
+        if (c !== 0) for (let j = 0; j < g.length; j++) res[i + j] ^= mul(g[j], c);
       }
       return res.slice(data.length);
     }
 
     function utf8(str) {
-      var out = [];
-      for (var i = 0; i < str.length; i++) {
-        var c = str.charCodeAt(i);
+      let out = [];
+      for (let i = 0; i < str.length; i++) {
+        let c = str.charCodeAt(i);
         if (c < 0x80) out.push(c);
         else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
         else if (c >= 0xd800 && c < 0xdc00) {
-          var c2 = str.charCodeAt(++i);
+          let c2 = str.charCodeAt(++i);
           c = 0x10000 + ((c & 0x3ff) << 10) + (c2 & 0x3ff);
           out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
         } else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
@@ -654,52 +654,52 @@
     function getBit(x, i) { return ((x >>> i) & 1) !== 0; }
 
     function build(text) {
-      var bytes = utf8(text);
-      var ver = 1, spec = null;
+      let bytes = utf8(text);
+      let ver = 1, spec = null;
       for (; ver <= 10; ver++) {
         spec = RS[ver];
-        var cap = spec[1] * spec[2] + spec[3] * spec[4];
-        var cci = ver <= 9 ? 8 : 16;
-        var need = Math.ceil((4 + cci + bytes.length * 8) / 8);
+        let cap = spec[1] * spec[2] + spec[3] * spec[4];
+        let cci = ver <= 9 ? 8 : 16;
+        let need = Math.ceil((4 + cci + bytes.length * 8) / 8);
         if (need <= cap) break;
       }
       if (ver > 10) throw new Error('too long');
 
-      var totalData = spec[1] * spec[2] + spec[3] * spec[4];
-      var cciBits = ver <= 9 ? 8 : 16;
-      var bits = [];
-      function push(val, len) { for (var i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+      let totalData = spec[1] * spec[2] + spec[3] * spec[4];
+      let cciBits = ver <= 9 ? 8 : 16;
+      let bits = [];
+      function push(val, len) { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
       push(4, 4);
       push(bytes.length, cciBits);
-      for (var i = 0; i < bytes.length; i++) push(bytes[i], 8);
-      var capBits = totalData * 8;
-      for (var t = 0; t < 4 && bits.length < capBits; t++) bits.push(0);
+      for (let i = 0; i < bytes.length; i++) push(bytes[i], 8);
+      let capBits = totalData * 8;
+      for (let t = 0; t < 4 && bits.length < capBits; t++) bits.push(0);
       while (bits.length % 8 !== 0) bits.push(0);
-      var dataCw = [];
-      for (var b = 0; b < bits.length; b += 8) {
-        var v = 0;
-        for (var k = 0; k < 8; k++) v = (v << 1) | bits[b + k];
+      let dataCw = [];
+      for (let b = 0; b < bits.length; b += 8) {
+        let v = 0;
+        for (let k = 0; k < 8; k++) v = (v << 1) | bits[b + k];
         dataCw.push(v);
       }
-      var padSeq = [0xec, 0x11], pi = 0;
+      let padSeq = [0xec, 0x11], pi = 0;
       while (dataCw.length < totalData) { dataCw.push(padSeq[pi]); pi ^= 1; }
 
       /* 分块 + EC + 交织 */
-      var blocks = [], off = 0, ecLen = spec[0];
-      var g1 = spec[1], g2 = spec[3];
-      for (var bi = 0; bi < g1 + g2; bi++) {
-        var dlen = bi < g1 ? spec[2] : spec[4];
-        var d = dataCw.slice(off, off + dlen); off += dlen;
+      let blocks = [], off = 0, ecLen = spec[0];
+      let g1 = spec[1], g2 = spec[3];
+      for (let bi = 0; bi < g1 + g2; bi++) {
+        let dlen = bi < g1 ? spec[2] : spec[4];
+        let d = dataCw.slice(off, off + dlen); off += dlen;
         blocks.push({ d: d, e: rsEncode(d, ecLen) });
       }
-      var finalCw = [];
-      var maxD = Math.max(spec[2], spec[4]);
-      for (var ci = 0; ci < maxD; ci++) for (var bj = 0; bj < blocks.length; bj++) if (ci < blocks[bj].d.length) finalCw.push(blocks[bj].d[ci]);
-      for (var ei = 0; ei < ecLen; ei++) for (var bk = 0; bk < blocks.length; bk++) finalCw.push(blocks[bk].e[ei]);
+      let finalCw = [];
+      let maxD = Math.max(spec[2], spec[4]);
+      for (let ci = 0; ci < maxD; ci++) for (let bj = 0; bj < blocks.length; bj++) if (ci < blocks[bj].d.length) finalCw.push(blocks[bj].d[ci]);
+      for (let ei = 0; ei < ecLen; ei++) for (let bk = 0; bk < blocks.length; bk++) finalCw.push(blocks[bk].e[ei]);
 
-      var size = ver * 4 + 17;
-      var mod = [], fn = [];
-      for (var r = 0; r < size; r++) {
+      let size = ver * 4 + 17;
+      let mod = [], fn = [];
+      for (let r = 0; r < size; r++) {
         mod.push(new Array(size).fill(false));
         fn.push(new Array(size).fill(false));
       }
@@ -707,59 +707,59 @@
 
       /* finder + separator */
       function finder(cx, cy) {
-        for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
-          var x = cx + dx, y = cy + dy;
+        for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+          let x = cx + dx, y = cy + dy;
           if (x < 0 || x >= size || y < 0 || y >= size) continue;
-          var dist = Math.max(Math.abs(dx), Math.abs(dy));
+          let dist = Math.max(Math.abs(dx), Math.abs(dy));
           setFn(x, y, dist !== 2 && dist !== 4);
         }
       }
       finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
 
       /* timing */
-      for (var ti = 8; ti < size - 8; ti++) {
+      for (let ti = 8; ti < size - 8; ti++) {
         if (!fn[6][ti]) setFn(ti, 6, ti % 2 === 0);
         if (!fn[ti][6]) setFn(6, ti, ti % 2 === 0);
       }
 
       /* alignment */
-      var pos = ALIGN[ver];
-      for (var a = 0; a < pos.length; a++) for (var c = 0; c < pos.length; c++) {
-        var ax = pos[a], ay = pos[c];
+      let pos = ALIGN[ver];
+      for (let a = 0; a < pos.length; a++) for (let c = 0; c < pos.length; c++) {
+        let ax = pos[a], ay = pos[c];
         /* 只跳过与三个定位图案重叠的三处 */
         if ((ax === 6 && ay === 6) || (ax === 6 && ay === size - 7) || (ax === size - 7 && ay === 6)) continue;
-        for (var sy = -2; sy <= 2; sy++) for (var sx = -2; sx <= 2; sx++) {
-          var d2 = Math.max(Math.abs(sx), Math.abs(sy));
+        for (let sy = -2; sy <= 2; sy++) for (let sx = -2; sx <= 2; sx++) {
+          let d2 = Math.max(Math.abs(sx), Math.abs(sy));
           setFn(ax + sx, ay + sy, d2 !== 1);
         }
       }
 
       /* reserve format areas */
-      for (var f = 0; f <= 8; f++) { if (!fn[f][8]) setFn(8, f, false); if (!fn[8][f]) setFn(f, 8, false); }
-      for (var f2 = 0; f2 < 8; f2++) { setFn(8, size - 1 - f2, false); setFn(size - 1 - f2, 8, false); }
+      for (let f = 0; f <= 8; f++) { if (!fn[f][8]) setFn(8, f, false); if (!fn[8][f]) setFn(f, 8, false); }
+      for (let f2 = 0; f2 < 8; f2++) { setFn(8, size - 1 - f2, false); setFn(size - 1 - f2, 8, false); }
       setFn(8, size - 8, true);
 
       /* version info (>=7) */
       if (ver >= 7) {
-        var remv = ver;
-        for (var q = 0; q < 12; q++) remv = (remv << 1) ^ ((remv >>> 11) * 0x1f25);
-        var vbits = (ver << 12) | remv;
-        for (var vi = 0; vi < 18; vi++) {
-          var bit = getBit(vbits, vi);
-          var aa = size - 11 + (vi % 3), bb = Math.floor(vi / 3);
+        let remv = ver;
+        for (let q = 0; q < 12; q++) remv = (remv << 1) ^ ((remv >>> 11) * 0x1f25);
+        let vbits = (ver << 12) | remv;
+        for (let vi = 0; vi < 18; vi++) {
+          let bit = getBit(vbits, vi);
+          let aa = size - 11 + (vi % 3), bb = Math.floor(vi / 3);
           setFn(aa, bb, bit); setFn(bb, aa, bit);
         }
       }
 
       /* data placement */
-      var bitIdx = 0, totalBits = finalCw.length * 8;
-      for (var right = size - 1; right >= 1; right -= 2) {
+      let bitIdx = 0, totalBits = finalCw.length * 8;
+      for (let right = size - 1; right >= 1; right -= 2) {
         if (right === 6) right = 5;
-        for (var vert = 0; vert < size; vert++) {
-          for (var jj = 0; jj < 2; jj++) {
-            var xx = right - jj;
-            var upward = ((right + 1) & 2) === 0;
-            var yy = upward ? size - 1 - vert : vert;
+        for (let vert = 0; vert < size; vert++) {
+          for (let jj = 0; jj < 2; jj++) {
+            let xx = right - jj;
+            let upward = ((right + 1) & 2) === 0;
+            let yy = upward ? size - 1 - vert : vert;
             if (!fn[yy][xx] && bitIdx < totalBits) {
               mod[yy][xx] = getBit(finalCw[bitIdx >>> 3], 7 - (bitIdx & 7));
               bitIdx++;
@@ -781,29 +781,29 @@
         }
       }
       function applyMask(m) {
-        var out = [];
-        for (var y = 0; y < size; y++) {
+        let out = [];
+        for (let y = 0; y < size; y++) {
           out.push(mod[y].slice());
-          for (var x = 0; x < size; x++) if (!fn[y][x] && maskFn(m, x, y)) out[y][x] = !out[y][x];
+          for (let x = 0; x < size; x++) if (!fn[y][x] && maskFn(m, x, y)) out[y][x] = !out[y][x];
         }
         return out;
       }
       function drawFormat(mtx, m) {
-        var data = (1 << 3) | m; /* EC level L = 01 → 2 bit 01 */
-        var rem = data;
-        for (var i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
-        var fbits = ((data << 10) | rem) ^ 0x5412;
-        for (var p = 0; p <= 5; p++) mtx[p][8] = getBit(fbits, p);
+        let data = (1 << 3) | m; /* EC level L = 01 → 2 bit 01 */
+        let rem = data;
+        for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        let fbits = ((data << 10) | rem) ^ 0x5412;
+        for (let p = 0; p <= 5; p++) mtx[p][8] = getBit(fbits, p);
         mtx[7][8] = getBit(fbits, 6);
         mtx[8][8] = getBit(fbits, 7);
         mtx[8][7] = getBit(fbits, 8);
-        for (var p2 = 9; p2 < 15; p2++) mtx[8][14 - p2] = getBit(fbits, p2);
-        for (var p3 = 0; p3 < 8; p3++) mtx[8][size - 1 - p3] = getBit(fbits, p3);
-        for (var p4 = 8; p4 < 15; p4++) mtx[size - 15 + p4][8] = getBit(fbits, p4);
+        for (let p2 = 9; p2 < 15; p2++) mtx[8][14 - p2] = getBit(fbits, p2);
+        for (let p3 = 0; p3 < 8; p3++) mtx[8][size - 1 - p3] = getBit(fbits, p3);
+        for (let p4 = 8; p4 < 15; p4++) mtx[size - 15 + p4][8] = getBit(fbits, p4);
         mtx[size - 8][8] = true;
       }
       function penalty(mtx) {
-        var score = 0, x, y, run, dark = 0;
+        let score = 0, x, y, run, dark = 0;
         for (y = 0; y < size; y++) {
           run = 1;
           for (x = 1; x < size; x++) {
@@ -819,19 +819,19 @@
           }
         }
         for (y = 0; y < size - 1; y++) for (x = 0; x < size - 1; x++) {
-          var c = mtx[y][x];
+          let c = mtx[y][x];
           if (c === mtx[y][x + 1] && c === mtx[y + 1][x] && c === mtx[y + 1][x + 1]) score += 3;
         }
-        var pat = [true, false, true, true, true, false, true];
+        let pat = [true, false, true, true, true, false, true];
         function hit(get) {
-          var s = 0;
-          for (var i = 0; i + 6 < size; i++) {
-            var ok = true;
-            for (var k = 0; k < 7; k++) if (get(i + k) !== pat[k]) { ok = false; break; }
+          let s = 0;
+          for (let i = 0; i + 6 < size; i++) {
+            let ok = true;
+            for (let k = 0; k < 7; k++) if (get(i + k) !== pat[k]) { ok = false; break; }
             if (ok) {
-              var before = true, after = true;
-              for (var b1 = i - 1; b1 >= i - 4 && b1 >= 0; b1--) if (get(b1)) { before = false; break; }
-              for (var b2 = i + 7; b2 <= i + 10 && b2 < size; b2++) if (get(b2)) { after = false; break; }
+              let before = true, after = true;
+              for (let b1 = i - 1; b1 >= i - 4 && b1 >= 0; b1--) if (get(b1)) { before = false; break; }
+              for (let b2 = i + 7; b2 <= i + 10 && b2 < size; b2++) if (get(b2)) { after = false; break; }
               if (before || after) s += 40;
             }
           }
@@ -840,16 +840,16 @@
         for (y = 0; y < size; y++) score += hit(function(i) { return mtx[y][i]; });
         for (x = 0; x < size; x++) score += hit(function(i) { return mtx[i][x]; });
         for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (mtx[y][x]) dark++;
-        var ratio = dark * 100 / (size * size);
+        let ratio = dark * 100 / (size * size);
         score += Math.floor(Math.abs(ratio - 50) / 5) * 10;
         return score;
       }
 
-      var best = null, bestScore = Infinity;
-      for (var mm = 0; mm < 8; mm++) {
-        var cand = applyMask(mm);
+      let best = null, bestScore = Infinity;
+      for (let mm = 0; mm < 8; mm++) {
+        let cand = applyMask(mm);
         drawFormat(cand, mm);
-        var sc = penalty(cand);
+        let sc = penalty(cand);
         if (sc < bestScore) { bestScore = sc; best = cand; }
       }
       return { size: size, version: ver, modules: best };
@@ -858,40 +858,40 @@
   })();
 
   function qrSvg(text) {
-    var q = buildQR(text);
-    var size = q.size, mod = q.modules, d = '';
-    for (var y = 0; y < size; y++) {
-      for (var x = 0; x < size; x++) {
+    let q = buildQR(text);
+    let size = q.size, mod = q.modules, d = '';
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
         if (mod[y][x]) d += 'M' + x + ' ' + y + 'h1v1h-1z';
       }
     }
-    var svg = '<svg viewBox="-1 -1 ' + (size + 2) + ' ' + (size + 2) + '" shape-rendering="crispEdges" aria-hidden="true"><rect x="-1" y="-1" width="' + (size + 2) + '" height="' + (size + 2) + '" fill="#fff"></rect><path d="' + d + '" fill="#000"></path></svg>';
+    let svg = '<svg viewBox="-1 -1 ' + (size + 2) + ' ' + (size + 2) + '" shape-rendering="crispEdges" aria-hidden="true"><rect x="-1" y="-1" width="' + (size + 2) + '" height="' + (size + 2) + '" fill="#fff"></rect><path d="' + d + '" fill="#000"></path></svg>';
     return svg;
   }
 
-  var qrPop = null;
+  let qrPop = null;
   function closeQr() {
     if (qrPop && qrPop.parentNode) qrPop.parentNode.removeChild(qrPop);
     qrPop = null;
   }
   function openQr(btn, url, tip) {
     if (qrPop) { closeQr(); return true; }
-    var svg;
+    let svg;
     try { svg = qrSvg(url); } catch (e) { return false; }
     showPop(btn, '<div class="np-qr-box">' + svg + '</div><p class="np-qr-tip">' + (tip || '微信扫一扫，在手机上打开') + '</p>');
     return true;
   }
   /* 在按钮上方弹出小卡片：二维码、打赏码共用 */
   function showPop(btn, html, extraCls) {
-    var pop = document.createElement('div');
+    let pop = document.createElement('div');
     pop.className = 'np-qr-pop' + (extraCls ? ' ' + extraCls : '');
     pop.innerHTML = html;
     document.body.appendChild(pop);
-    var r = btn.getBoundingClientRect();
-    var left = r.left + window.pageXOffset + r.width / 2 - pop.offsetWidth / 2;
-    var top = r.top + window.pageYOffset - pop.offsetHeight - 12;
+    let r = btn.getBoundingClientRect();
+    let left = r.left + window.pageXOffset + r.width / 2 - pop.offsetWidth / 2;
+    let top = r.top + window.pageYOffset - pop.offsetHeight - 12;
     if (left < 8) left = 8;
-    var maxLeft = document.documentElement.clientWidth + window.pageXOffset - pop.offsetWidth - 8;
+    let maxLeft = document.documentElement.clientWidth + window.pageXOffset - pop.offsetWidth - 8;
     if (left > maxLeft) left = maxLeft;
     if (top < window.pageYOffset + 8) top = r.top + window.pageYOffset + r.height + 12;
     pop.style.left = Math.round(left) + 'px';
@@ -974,27 +974,27 @@
   }
 
   /* 4. 文末点赞 / 打赏 */
-  var PAY_CHANNELS = [['wx', '微信'], ['ali', '支付宝'], ['qq', 'QQ钱包']];
+  const PAY_CHANNELS = [['wx', '微信'], ['ali', '支付宝'], ['qq', 'QQ钱包']];
 
   function initActs() {
-    var like = document.querySelector('.np-act-btn.is-like');
+    let like = document.querySelector('.np-act-btn.is-like');
     if (like) {
-      var id = like.getAttribute('data-id') || '0';
-      var key = 'np_post_like_' + id;
-      var txt = like.querySelector('.np-act-txt');
-      var cnt = like.querySelector('.np-like-cnt');
-      var api = like.getAttribute('data-api') || '';
-      var num = parseInt(like.getAttribute('data-n') || '0', 10) || 0;
-      var on = false;
-      var busy = false;
+      let id = like.getAttribute('data-id') || '0';
+      let key = 'np_post_like_' + id;
+      let txt = like.querySelector('.np-act-txt');
+      let cnt = like.querySelector('.np-like-cnt');
+      let api = like.getAttribute('data-api') || '';
+      let num = parseInt(like.getAttribute('data-n') || '0', 10) || 0;
+      let on = false;
+      let busy = false;
       try { on = localStorage.getItem(key) === '1'; } catch (e) { /* 无痕模式等场景下读不到，按未点赞处理 */ }
-      var fmtN = function(v) {
+      const fmtN = function(v) {
         if (v >= 10000) {
           return (Math.round(v / 1000) / 10).toFixed(1).replace(/\.0$/, '') + '万';
         }
         return String(v);
       };
-      var paint = function() {
+      const paint = function() {
         like.classList.toggle('is-on', on);
         like.classList.toggle('has-n', num > 0);
         if (txt) txt.textContent = on ? '已赞' : '点赞';
@@ -1015,12 +1015,12 @@
         }
         if (!api) return;
         busy = true;
-        var xhr = new XMLHttpRequest();
+        let xhr = new XMLHttpRequest();
         xhr.open('POST', api, true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
         xhr.onload = function() {
           busy = false;
-          var r = null;
+          let r = null;
           try { r = JSON.parse(xhr.responseText); } catch (e) { /* 返回非 JSON 时按请求失败处理 */ }
           if (!r || r.code !== 0) return;
           num = parseInt(r.n, 10) || 0;
@@ -1030,46 +1030,46 @@
         xhr.send('id=' + encodeURIComponent(id) + '&act=' + (on ? 'like' : 'cancel'));
       });
     }
-    var rew = document.querySelector('.np-act-btn.is-reward');
+    let rew = document.querySelector('.np-act-btn.is-reward');
     if (rew) {
       rew.addEventListener('click', function() {
         if (qrPop) { closeQr(); return; }
-        var base = rew.getAttribute('data-logo') || '';
-        var tip = rew.getAttribute('data-tip') || '感谢您的支持';
-        var list = [];
-        for (var i = 0; i < PAY_CHANNELS.length; i++) {
-          var code = rew.getAttribute('data-' + PAY_CHANNELS[i][0]) || '';
+        let base = rew.getAttribute('data-logo') || '';
+        let tip = rew.getAttribute('data-tip') || '感谢您的支持';
+        let list = [];
+        for (let i = 0; i < PAY_CHANNELS.length; i++) {
+          let code = rew.getAttribute('data-' + PAY_CHANNELS[i][0]) || '';
           if (code) {
             list.push({ k: PAY_CHANNELS[i][0], name: PAY_CHANNELS[i][1], code: code });
           }
         }
         if (!list.length) return;
         /* 只传一个码时不出现切换条，直接出码 */
-        var tabs = '';
+        let tabs = '';
         if (list.length > 1) {
           tabs = '<div class="np-rw-tabs">';
-          for (var j = 0; j < list.length; j++) {
+          for (let j = 0; j < list.length; j++) {
             tabs += '<button type="button" class="np-rw-tab' + (j === 0 ? ' is-on' : '') +
               '" data-i="' + j + '"><img src="' + base + 'pay-' + list[j].k + '.svg" alt="" /><span>' +
               list[j].name + '</span></button>';
           }
           tabs += '</div>';
         }
-        var html = '<div class="np-reward-panel">' + tabs +
+        let html = '<div class="np-reward-panel">' + tabs +
           '<div class="np-rw-body"><img class="np-rw-logo" src="' + base + 'pay-' + list[0].k + '.svg" alt="" />' +
           '<img class="np-rw-code" src="' + list[0].code + '" alt="收款码" /></div>' +
           '<p class="np-rw-tip">' + tip + '</p></div>';
-        var pop = showPop(rew, html, 'np-reward-pop');
+        let pop = showPop(rew, html, 'np-reward-pop');
         if (!pop || list.length < 2) return;
-        var tabBtns = pop.querySelectorAll('.np-rw-tab');
-        for (var t = 0; t < tabBtns.length; t++) {
+        let tabBtns = pop.querySelectorAll('.np-rw-tab');
+        for (let t = 0; t < tabBtns.length; t++) {
           tabBtns[t].addEventListener('click', function() {
-            var idx = parseInt(this.getAttribute('data-i'), 10);
-            for (var m = 0; m < tabBtns.length; m++) {
+            let idx = parseInt(this.getAttribute('data-i'), 10);
+            for (let m = 0; m < tabBtns.length; m++) {
               tabBtns[m].classList.toggle('is-on', m === idx);
             }
-            var logoEl = pop.querySelector('.np-rw-logo');
-            var codeEl = pop.querySelector('.np-rw-code');
+            let logoEl = pop.querySelector('.np-rw-logo');
+            let codeEl = pop.querySelector('.np-rw-code');
             if (logoEl) logoEl.src = base + 'pay-' + list[idx].k + '.svg';
             if (codeEl) codeEl.src = list[idx].code;
           });

@@ -1,9 +1,9 @@
 {* Template Name:评论发布框 *}
 <div class="np-gb-form np-comment-form" id="divCommentPost">
   <h2 class="np-gb-form-t"><a name="comment"></a>发表评论
-    <a rel="nofollow" class="np-cancel-reply" id="cancel-reply" href="#divCommentPost" style="display:none;">取消回复</a>
+    <a rel="nofollow" class="np-cancel-reply is-hidden" id="cancel-reply" href="#divCommentPost">取消回复</a>
   </h2>
-  <div class="np-gb-replying" id="npCmtReplyTo" style="display:none;"></div>
+  <div class="np-gb-replying is-hidden" id="npCmtReplyTo"></div>
   <form id="frmSumbit" target="_self" method="post" action="{$article.CommentPostUrl}">
     <input type="hidden" name="inpId" id="inpId" value="{$article.ID}" />
     <input type="hidden" name="inpRevID" id="inpRevID" value="0" />
@@ -53,17 +53,17 @@
       let id = link.getAttribute('data-cmt-id') || '';
       let name = link.getAttribute('data-cmt-name') || '';
       if (replyTo) {
-        replyTo.style.display = 'block';
+        replyTo.classList.remove('is-hidden');
         replyTo.textContent = '正在回复 @' + name + (id ? '（#' + id + '）' : '');
       }
-      if (cancel) { cancel.style.display = 'inline'; }
+      if (cancel) { cancel.classList.remove('is-hidden'); }
       if (ta) { ta.focus(); }
     });
   });
 
   if (cancel) {
     cancel.addEventListener('click', function () {
-      if (replyTo) { replyTo.style.display = 'none'; replyTo.textContent = ''; }
+      if (replyTo) { replyTo.classList.add('is-hidden'); replyTo.textContent = ''; }
       if (rev) { rev.value = '0'; }
     });
   }

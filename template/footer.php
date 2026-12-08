@@ -1,6 +1,6 @@
 {* Template Name:公共底部 *}
 {$np_ad_foot_box}
-{if $type == 'index' || $np_friends_all}{if $np_friends}{$np_friends}{/if}{/if}
+{if $type == 'index' || $np_friends_all}{template:lightning_fixed_friends}{/if}
 <footer class="np-footer">
   <div class="np-footer-in">
     {if $np_foot_brand}

@@ -59,9 +59,9 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
       {else}
       <div class="np-gb-form">
         <h2 class="np-gb-form-t">写下你的留言
-          <a rel="nofollow" class="np-gb-cancel" id="cancel-reply" href="#gbform" style="display:none;">取消回复</a>
+          <a rel="nofollow" class="np-gb-cancel is-hidden" id="cancel-reply" href="#gbform">取消回复</a>
         </h2>
-        <div class="np-gb-replying" id="npGbReplyTo" style="display:none;"></div>
+        <div class="np-gb-replying is-hidden" id="npGbReplyTo"></div>
         <form id="frmSumbit" target="_self" method="post" action="{$article.CommentPostUrl}">
           <input type="hidden" name="inpId" id="inpId" value="{$article.ID}" />
           <input type="hidden" name="inpRevID" id="inpRevID" value="0" />
@@ -237,17 +237,17 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
         if (rev) { rev.value = id; }
       }
       if (replyTo) {
-        replyTo.style.display = 'block';
+        replyTo.classList.remove('is-hidden');
         replyTo.textContent = '正在回复 @' + name + '（#' + id + '）';
       }
-      if (cancelReply) { cancelReply.style.display = 'inline'; }
+      if (cancelReply) { cancelReply.classList.remove('is-hidden'); }
       if (ta) { ta.focus(); }
     });
   });
   if (cancelReply) {
     cancelReply.addEventListener('click', function () {
       if (replyTo) {
-        replyTo.style.display = 'none';
+        replyTo.classList.add('is-hidden');
         replyTo.textContent = '';
       }
     });

@@ -19,7 +19,7 @@ $zbp->Load();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
-if (!function_exists('np_like_out')) {
+if (!function_exists('lightning_like_out')) {
     /**
      * 输出 JSON 并结束。
      *
@@ -28,7 +28,7 @@ if (!function_exists('np_like_out')) {
      * @param bool   $on   当前是否已计入
      * @param string $msg  说明
      */
-    function np_like_out($code, $n, $on, $msg = '')
+    function lightning_like_out($code, $n, $on, $msg = '')
     {
         echo json_encode(array(
             'code' => (int) $code,
@@ -44,15 +44,15 @@ $np_id  = isset($_POST['id']) ? (int) $_POST['id'] : 0;
 $np_act = isset($_POST['act']) ? (string) $_POST['act'] : 'like';
 
 if ($np_id <= 0) {
-    np_like_out(1, 0, false, 'bad id');
+    lightning_like_out(1, 0, false, 'bad id');
 }
 
 $np_art = $zbp->GetPostByID($np_id);
 if (!is_object($np_art) || (int) $np_art->ID === 0) {
-    np_like_out(2, 0, false, 'not found');
+    lightning_like_out(2, 0, false, 'not found');
 }
 if ((string) $np_art->Type === 'page') {
-    np_like_out(3, 0, false, 'not post');
+    lightning_like_out(3, 0, false, 'not post');
 }
 
 $np_now   = time();
@@ -92,7 +92,7 @@ if ($np_act === 'cancel') {
         $np_art->Metas->like_ips = json_encode($np_ips);
         $np_art->Save();
     }
-    np_like_out(0, $np_likes, false);
+    lightning_like_out(0, $np_likes, false);
 }
 
 if (!$np_had) {
@@ -106,4 +106,4 @@ if (!$np_had) {
     $np_art->Save();
 }
 
-np_like_out(0, $np_likes, true);
+lightning_like_out(0, $np_likes, true);

@@ -522,6 +522,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['np_save'])) {
         $cfg->lead_custom = implode("\n", $lines);
     }
     $zbp->SaveConfig('Lightning');
+    // 固定内容（友链等）在建模板时注入，配置变了必须重建模板，前台才会跟着变
+    $zbp->BuildTemplate();
     // 保存后按设置决定是否顺带清图片缓存（换图、改尺寸后不必手动点清理）
     if (isset($cfg->cache_flush_on_save) && (string) $cfg->cache_flush_on_save === '1') {
         lightning_cache_clear_images();
