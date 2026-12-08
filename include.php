@@ -305,7 +305,8 @@ function lightning_seo_tpl($tpl, $map)
     }
     $repl = array();
     foreach ((array) $map as $k => $v) {
-        $repl['{' . $k . '}'] = trim((string) $v);
+        // sep 的值是「空格+符号+空格」，不能 trim，否则标题会贴成「栏目-站点」
+        $repl['{' . $k . '}'] = ($k === 'sep') ? (string) $v : trim((string) $v);
     }
     $out = trim(strtr($tpl, $repl));
     return preg_replace('/\s{2,}/u', ' ', $out);
@@ -1097,7 +1098,7 @@ HTML;
         $html[] = trim(lightning_mold($mold_sec, array(
             'url' => lightning_esc($cate->Url),
             'title' => lightning_esc($title),
-            'count' => (int) $cate->Count,
+            'count' => (int) $cate->AllCount,
             'cards' => implode('', $cards),
         )));
     }
@@ -1194,7 +1195,7 @@ HTML;
             continue;
         }
         $ci++;
-        $cnt = (int) $cate->Count;
+        $cnt = (int) $cate->AllCount;
         $cnt_s = $cnt >= 10000 ? (round($cnt / 10000, 1) . '万') : (string) $cnt;
         $cate_rows[] = trim(lightning_mold($mold_cate, array(
             'no' => sprintf($rank_no_tpl, $ci <= 3 ? ' is-top' : '', $ci),

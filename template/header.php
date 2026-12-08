@@ -54,8 +54,8 @@ $np_seo_map['author'] = $np_author_name;
 $np_seo_map['date'] = $np_date_txt;
 // 当前页条数，供 {count} 使用
 $np_count = 0;
-if ($type == 'category' && is_object($category) && isset($category->Count)) {
-    $np_count = (int) $category->Count;
+if ($type == 'category' && is_object($category) && isset($category->AllCount)) {
+    $np_count = (int) $category->AllCount;
 } elseif ($type == 'tag' && is_object($tag) && isset($tag->Count)) {
     $np_count = (int) $tag->Count;
 }

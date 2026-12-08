@@ -1,5 +1,5 @@
 /* Lightning · 前台交互
-   v1.1.0 · 作者 無訫 */
+   v2.2.1 · 作者 無訫 */
 (function() {
   'use strict';
 
