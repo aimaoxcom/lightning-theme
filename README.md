@@ -140,29 +140,7 @@ Lightning/
 └── img/                     默认图片与占位图
 ```
 
-## 十、代码架构与 AI 协作说明
-
-### 10.1 三段流水线：配置表单 → 区块渲染 → build / display 分流
-
-| 段 | 落点 | 说明 |
-| --- | --- | --- |
-| 配置表单 | `main.php` 的 `$tabs` / `$def`，读取走 `include.php` 的 `lightning_get()` / `lightning_v()` | 后台页签全部由数组定义，字段声明、默认值、帮助文案同处一地；保存统一走 `np_save`，只写本次真正提交过的字段，存进 Z-Blog 主题配置（App 名 `Lightning`） |
-| 区块渲染 | `include.php` 的区块函数 + `template/*.php` | 轮播、热门榜、栏目聚合、标签云、分页各自成一个函数，模板只负责输出组装，不内联查询 |
-| build / display 分流 | `lightning_fixed_friends` 独立模板、`Filter_Plugin_Template_Display` | 只与配置有关、与访问者无关的内容（友情链接）在建模板时注入独立模板 `lightning_fixed_friends`，编译期生成一次；随页面、设备、请求变化的（页脚链接行含站点域名、介绍条、广告位）继续走运行期钩子 |
-
-### 10.2 数据落点与边界
-
-- 不使用自定义数据表，只写 Z-Blog 主题配置与 `zb_users/cache/lightning`（缩略图、封面缓存）；不修改 `zb_system` 任何文件。
-- 前台图片地址由系统「站点地址」决定；主题设置里的「站点地址」只影响 `sitemap` 与 `robots`。两者不一致时，保存设置后后台顶部会提示去「设置 → 网站设置」统一，主题不擅自改系统配置。
-- 唯一会写站点根目录的操作是同步 `robots.txt` 的 `Sitemap:` 行：仅在文件已存在且含该行时替换第一处，文件不存在不新建，解析到 `localhost` / `127.0.0.1` 时跳过。
-
-### 10.3 AI 协作方式
-
-- 代码由 AI 辅助编写，人负责：功能取舍与交互口径、Z-Blog 上架规范对照、双环境实测（PHP 8.2 语法检查 + 前后台逐页验证 + 浏览器截图复核）、打包与送审文案。
-- 每版改动可从 git 提交与 Release 追溯；近期版本集中在显示层与后台提示修复，无新增依赖、无新增数据表、无新增后台模块。
-- 供 AI 参考的 Z-Blog 官方约束：<https://docs.zblogcn.com/llms.txt>、<https://docs.zblogcn.com/llms-full.txt>。
-
-## 十一、流水线配置说明
+## 十、流水线配置说明
 
 仓库内置两套 GitHub Actions 工作流，提交即生效，无需服务器。
 
