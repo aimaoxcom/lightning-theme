@@ -1,4 +1,5 @@
 <?php
+
 /** Lightning 后台 · AJAX 接口（图片上传/删除、缓存清理、sitemap、推送等） */
 if (isset($_POST['np_ajax']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json; charset=utf-8');

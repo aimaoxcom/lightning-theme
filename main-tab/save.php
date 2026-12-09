@@ -1,4 +1,5 @@
 <?php
+
 /** Lightning 后台 · 表单保存（统一 SaveConfig + SetHint + Redirect） */
 /* ---------------- 保存设置 ---------------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['np_save'])) {
