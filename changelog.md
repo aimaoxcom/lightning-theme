@@ -1,5 +1,14 @@
 # Lightning 闪电 · 更新日志
 
+## 2.2.5 — 2026-12-10
+
+- 修复 2.2.4 拆分后「主题内图片路径判定」失效的问题：`lightning_webp_swap()` 原先用 `dirname(__FILE__)`
+  定位主题目录，拆到 `functions/` 后基准目录变成 `functions/`，导致老配置里存的 `img/slider-1.jpg`
+  找不到同名 `.webp`，轮播图与后台自定义图在升级站上显示为空白
+- 现在主题根目录以 `LIGHTNING_PATH` 常量统一提供（在 `function.php` 里定义），路径判定恢复正常；
+  2.2.4 之前的站点升级后无需手动改配置，旧的 `.jpg` 路径会自动落到同名 `.webp`
+- `theme.xml` 作者统一为 Aimaox
+
 ## 2.2.4 — 2026-12-10
 
 - 按 Z-BlogPHP 开发规范拆分文件结构：`include.php` 只留路径守卫、插件注册与卸载回调，

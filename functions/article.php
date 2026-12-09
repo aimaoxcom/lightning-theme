@@ -412,7 +412,8 @@ function lightning_webp_swap($rel)
     if ($len < 4 || strtolower(substr($rel, -4)) !== '.jpg') {
         return $rel;
     }
-    $file = dirname(__FILE__) . '/' . ltrim(str_replace('\\', '/', $rel), '/');
+    $base = defined('LIGHTNING_PATH') ? LIGHTNING_PATH : dirname(dirname(__FILE__)) . '/';
+    $file = $base . ltrim(str_replace('\\', '/', $rel), '/');
     $webp = substr($file, 0, -4) . '.webp';
     if (is_file($webp)) {
         return substr($rel, 0, -4) . '.webp';
