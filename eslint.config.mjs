@@ -42,6 +42,7 @@ export default [
         languageOptions: {
             globals: {
                 ...globals.browser,
+                'ActiveLeftMenu': 'readonly',
                 '$': 'readonly',
                 'ajaxurl': 'readonly',
                 'bloghost': 'readonly',
