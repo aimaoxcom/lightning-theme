@@ -20,6 +20,8 @@
   `main-tab/rows.php` 的行数据逻辑并入 `functions/settings.php`；根目录与 `main-tab/` 不再留纯 PHP 片段
 - 后台搜索框、子页签（SEO 的 6 个分类）、进阶折叠、图片预览、缓存统计、站点地图生成等行为保持不变
 - 版本 2.2.6 → 2.2.7，配置键无变化，升级不需要迁移
+- 代码格式按 php-cs-fixer（@PSR12）与 ESLint 修正：`switch` 分支换行、函数左括号独立成行、`<?php` 后空行、
+  `admin.js` 缩进与空 `catch` 补注释；`eslint.config.mjs` 补 `ActiveLeftMenu` 全局声明。纯格式变化，无功能改动
 
 ## 2.2.6 — 2026-12-10
 
