@@ -15,3 +15,9 @@ img/custom/
 .editorconfig
 eslint.config.mjs
 .php-cs-fixer.dist.php
+.php-cs-fixer.cache
+
+# 本地备份文件，绝不入包
+*.bak
+*.bak-*
+*.bak.*
