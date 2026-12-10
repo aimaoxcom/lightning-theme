@@ -1,4 +1,8 @@
 <?php
+if (!defined('ZBP_PATH')) {
+    exit;
+}
+
 /**
  * Lightning 函数入口：只负责按顺序引入 functions/*.php
  * 同时定义主题根目录常量，供 functions/ 下各文件定位主题内资源（拆分后 __FILE__ 不再指向根目录）

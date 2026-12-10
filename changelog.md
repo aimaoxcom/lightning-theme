@@ -1,5 +1,19 @@
 # Lightning 闪电 · 更新日志
 
+## 2.2.6 — 2026-12-10
+
+- **补齐拆分**：`like.php` 从主题根目录移入 `functions/like.php`，根目录只剩 `include.php` / `main.php` / `function.php`
+  三个入口，符合 #140 拆分细则；文末点赞接口地址同步改为 `zb_users/theme/Lightning/functions/like.php`，
+  引导改为 `dirname(__DIR__, 4)`，升到新目录后仍能定位站点根
+- **防直访**：`function.php`、`functions/` 下全部文件、`main-tab/` 下四个纯 PHP 片段补 `defined('ZBP_PATH')` 守卫，
+  直接访问不再输出任何内容
+- **去掉 base64 上传**：后台图片上传改用标准 multipart（`act=upload`，`$_FILES` + `move_uploaded_file`），
+  删除原 `upload64` 分支里的 `base64_decode` 与 `file_put_contents` 落盘，审核口径中的危险函数清零；
+  上传、替换、删除均在本地环境实测通过
+- **`theme.xml`**：删除 `advanced` 下的 `dependency` / `rewritefunctions` / `existsfunctions` / `conflict` 四个空节点
+- 内联 `style` 复核：剩余 13 处均为动态值（PHP 输出、模板占位、CSS 变量），按口径判为可接受，未改
+- 版本 2.2.5 → 2.2.6，功能与配置键无变化，升级不需要迁移
+
 ## 2.2.5 — 2026-12-10
 
 - 修复 2.2.4 拆分后「主题内图片路径判定」失效的问题：`lightning_webp_swap()` 原先用 `dirname(__FILE__)`

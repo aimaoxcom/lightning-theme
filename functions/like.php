@@ -1,6 +1,6 @@
 <?php
 /**
- * Lightning 主题：文末点赞计数接口
+ * Lightning 主题：文末点赞计数接口（2.2.6 从根目录移入 functions/，满足拆分要求）
  *
  * POST 参数：
  *   id   文章 ID
@@ -12,7 +12,7 @@
  * 计数存放在文章自定义字段：likes（整数）、like_ips（近 24 小时记录，防刷）
  */
 
-require dirname(dirname(dirname(dirname(__FILE__)))) . '/zb_system/function/c_system_base.php';
+require dirname(__DIR__, 4) . '/zb_system/function/c_system_base.php';
 
 $zbp->Load();
 

@@ -9,6 +9,7 @@
 img/custom/
 
 # 仓库开发用文件，不属于应用内容
+.git/
 .github/
 .gitignore
 .editorconfig

@@ -1,4 +1,8 @@
 <?php
+if (!defined('ZBP_PATH')) {
+    exit;
+}
+
 
 /** Lightning 后台 · 页签与字段定义（$tabs / $tab_keys / $tab_names / $tab_groups） */
 $tabs = array(

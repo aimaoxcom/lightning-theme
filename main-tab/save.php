@@ -1,4 +1,8 @@
 <?php
+if (!defined('ZBP_PATH')) {
+    exit;
+}
+
 
 /** Lightning 后台 · 表单保存（统一 SaveConfig + SetHint + Redirect） */
 /* ---------------- 保存设置 ---------------- */

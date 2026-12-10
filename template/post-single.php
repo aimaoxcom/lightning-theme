@@ -32,7 +32,7 @@ if ($np_like_n >= 10000) {
 } else {
     $np_like_txt = (string) $np_like_n;
 }
-$np_like_api = $host . 'zb_users/theme/' . $theme . '/like.php';
+$np_like_api = $host . 'zb_users/theme/' . $theme . '/functions/like.php';
 $np_rw_wx = '';
 $np_rw_ali = '';
 $np_rw_qq = '';

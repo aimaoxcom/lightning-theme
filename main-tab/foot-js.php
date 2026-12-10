@@ -228,12 +228,9 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
     let field = inp.getAttribute('data-np-file');
     let row = inp.closest('.np-rep');
     let file = inp.files[0];
-    let ext = (file.name.split('.').pop() || '').toLowerCase();
     inp.value = '';
-    let fr = new FileReader();
-    fr.onload = function () {
-      post({ np_ajax: 'upload64', np_field: field, data: fr.result, ext: ext }).then(function (r) {
-        if (!r.ok) { alert(r.msg || '上传失败'); return; }
+    post({ np_ajax: 'upload', np_field: field, file: file }).then(function (r) {
+      if (!r.ok) { alert(r.msg || '上传失败'); return; }
         if (field === 'slider_new') {
           if (row) {
             let p = row.querySelector('[data-np-slider-path]');
@@ -276,10 +273,7 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
           let th2 = row.querySelector('[data-np-sub-thumb]');
           if (th2) th2.style.backgroundImage = 'url(' + r.url + ')';
         }
-      }).catch(fail);
-    };
-    fr.onerror = function () { alert('读取本地图片失败，请换一张试试'); };
-    fr.readAsDataURL(file);
+    }).catch(fail);
   });
 
   let addLogo = document.getElementById('npAddLogo');

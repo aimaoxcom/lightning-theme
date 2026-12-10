@@ -19,17 +19,11 @@
     <url></url>
   </source>
   <adapted>170000</adapted>
-  <version>2.2.5</version>
+  <version>2.2.6</version>
   <pubdate>2026-12-07</pubdate>
   <modified>2026-12-10</modified>
   <phpver>7.3</phpver>
   <price>0</price>
-  <advanced>
-    <dependency></dependency>
-    <rewritefunctions></rewritefunctions>
-    <existsfunctions></existsfunctions>
-    <conflict></conflict>
-  </advanced>
   <sidebars>
     <sidebar1></sidebar1>
     <sidebar2></sidebar2>

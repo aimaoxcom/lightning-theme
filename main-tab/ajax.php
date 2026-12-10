@@ -1,4 +1,8 @@
 <?php
+if (!defined('ZBP_PATH')) {
+    exit;
+}
+
 
 /** Lightning 后台 · AJAX 接口（图片上传/删除、缓存清理、sitemap、推送等） */
 if (isset($_POST['np_ajax']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -39,48 +43,7 @@ if (isset($_POST['np_ajax']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         @chmod($dir . '/' . $name, 0644);
         $rel = 'img/custom/' . $name;
-        if ($field === 'slider_new') {
-            echo json_encode(array('ok' => 1, 'path' => $rel, 'url' => $theme_url . $rel));
-        } else {
-            $cfg->$field = $rel;
-            $zbp->SaveConfig('Lightning');
-            echo json_encode(array('ok' => 1, 'path' => $rel, 'url' => $theme_url . $rel));
-        }
-        exit;
-    }
-    if ($act === 'upload64') {
-        $field = isset($_POST['np_field']) ? preg_replace('/[^a-z0-9_]/i', '', $_POST['np_field']) : '';
-        $data = isset($_POST['data']) ? (string) $_POST['data'] : '';
-        $ext = isset($_POST['ext']) ? strtolower(preg_replace('/[^a-z0-9]/i', '', $_POST['ext'])) : '';
-        if ($field === '' || $data === '' || $ext === '') {
-            echo json_encode(array('ok' => 0, 'msg' => '没有收到图片数据'));
-            exit;
-        }
-        if (!in_array($ext, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'ico', 'svg'), true)) {
-            echo json_encode(array('ok' => 0, 'msg' => '只支持 jpg / png / gif / webp / ico / svg'));
-            exit;
-        }
-        $raw = base64_decode(preg_replace('#^data:[^;]+;base64,#', '', $data), true);
-        if ($raw === false || strlen($raw) === 0) {
-            echo json_encode(array('ok' => 0, 'msg' => '图片数据解析失败'));
-            exit;
-        }
-        if (strlen($raw) > 5 * 1024 * 1024) {
-            echo json_encode(array('ok' => 0, 'msg' => '文件超过 5MB'));
-            exit;
-        }
-        $dir = $theme_dir . '/img/custom';
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-        $name = $field . '-' . date('YmdHis') . '-' . mt_rand(1000, 9999) . '.' . $ext;
-        if (@file_put_contents($dir . '/' . $name, $raw) === false) {
-            echo json_encode(array('ok' => 0, 'msg' => '写入失败，请检查 img/custom 目录权限'));
-            exit;
-        }
-        @chmod($dir . '/' . $name, 0644);
-        $rel = 'img/custom/' . $name;
-        if (!in_array($field, array('slider_new', 'sub_new', 'logo_new'), true)) {
+        if (!in_array($field, array('slider_new', 'sub_new', 'logo_new', 'lead_new'), true)) {
             $cfg->$field = $rel;
             $zbp->SaveConfig('Lightning');
         }

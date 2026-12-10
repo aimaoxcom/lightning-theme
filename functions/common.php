@@ -1,4 +1,8 @@
 <?php
+if (!defined('ZBP_PATH')) {
+    exit;
+}
+
 /**
  * Lightning · common
  * 本文件由 include.php 拆分而来，仅供 function.php 引入
