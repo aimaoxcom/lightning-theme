@@ -57,9 +57,9 @@ if ($np_p < $np_pages) {
 {/if}
   <nav class="np-pagebar np-pagebar-bg" aria-label="分页">
 {foreach $np_pager as $np_pg}
-{if $np_pg.type == 'now'}
+{if $np_pg.type == "now"}
     <span class="np-pg-now">{$np_pg.num}</span>
-{elseif $np_pg.type == 'btn'}
+{elseif $np_pg.type == "btn"}
     <a class="np-pg-btn" href="{$np_pg.url}">{$np_pg.text}</a>
 {else}
     <a class="np-pg-num" href="{$np_pg.url}">{$np_pg.text}</a>

@@ -129,7 +129,7 @@ if ($type == 'date' && $np_date_txt !== '') {
     $np_date_desc_e = htmlspecialchars(mb_substr($np_date_desc . $np_pager_desc_t, 0, $np_desc_len, 'UTF-8'), ENT_QUOTES, 'UTF-8');
 }
 {/php}
-<title>{if $np_title_o}{php}echo htmlspecialchars($np_title_o, ENT_QUOTES, 'UTF-8');{/php}{else}{if $type=='index'&&$page!='1'}最新更新{$np_sep}{$name}{else}{if $type=='index'&&$page=='1'&&$np_seo_home_title}{$np_seo_home_title}{else}{if $np_seo_clean_title&&$np_seo_clean_title!=$name}{php}echo htmlspecialchars($np_seo_clean_title, ENT_QUOTES, 'UTF-8');{/php}{$np_sep}{$name}{else}{$name}{if $subname}{$np_sep}{$subname}{/if}{/if}{/if}{/if}{/if}</title>
+<title>{if $np_title_o}{php}echo htmlspecialchars($np_title_o, ENT_QUOTES, 'UTF-8');{/php}{else}{if $type=="index"&&$page!="1"}最新更新{$np_sep}{$name}{else}{if $type=="index"&&$page=="1"&&$np_seo_home_title}{$np_seo_home_title}{else}{if $np_seo_clean_title&&$np_seo_clean_title!=$name}{php}echo htmlspecialchars($np_seo_clean_title, ENT_QUOTES, 'UTF-8');{/php}{$np_sep}{$name}{else}{$name}{if $subname}{$np_sep}{$subname}{/if}{/if}{/if}{/if}{/if}</title>
 {php}
 $np_kw = $np_seo_home_keys;
 if ($type == 'category' && is_object($category)) {
@@ -182,7 +182,7 @@ if ($type == 'category' && is_object($category)) {
 $np_kw = lightning_kw_final($np_kw);
 {/php}
 {if $np_kw}<meta name="keywords" content="{php}echo htmlspecialchars($np_kw, ENT_QUOTES, 'UTF-8');{/php}" />{/if}
-{if $type=='index'&&$page=='1'}
+{if $type=="index"&&$page=="1"}
 <meta name="description" content="{if $np_seo_home_desc}{$np_seo_home_desc}{else}{$subname}{/if}" />
 {php}$np_home_img = $np_logo_img !== '' ? (strpos($np_logo_img, 'http') === 0 ? $np_logo_img : $zbp->host . 'zb_users/theme/' . $zbp->theme . '/' . ltrim($np_logo_img, '/')) : $zbp->host . 'zb_users/theme/' . $zbp->theme . '/img/fallback-1.webp';{/php}
 {if $np_seo_og}
@@ -199,7 +199,7 @@ $np_kw = lightning_kw_final($np_kw);
 {/if}
 {if $np_seo_canonical}<link rel="canonical" href="{$host}" />{/if}
 {/if}
-{if $type=='article'||$type=='page'}
+{if $type=="article"||$type=="page"}
 {php}
 $np_art_desc = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $article->Intro)));
 $np_len = (int) lightning_get('seo_art_desc_len');
@@ -237,7 +237,7 @@ $np_art_img = lightning_cover_img($article);
 {if $np_seo_twitter && $np_art_img}<meta name="twitter:card" content="summary_large_image" /><meta name="twitter:image" content="{$np_art_img}" />{/if}
 {if $np_seo_canonical}<link rel="canonical" href="{$article.Url}" />{/if}
 {/if}
-{if $type=='category'}
+{if $type=="category"}
 {php}
 $np_cat_desc = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $category->Intro)));
 if ($np_cat_desc === '') {
@@ -265,7 +265,7 @@ $np_cat_img = $np_logo_img !== '' ? (strpos($np_logo_img, 'http') === 0 ? $np_lo
 {/if}
 {if $np_seo_canonical}<link rel="canonical" href="{$category.Url}" />{/if}
 {/if}
-{if $type=='tag'}
+{if $type=="tag"}
 {if $np_tag_desc_e}<meta name="description" content="{$np_tag_desc_e}" />
 {/if}
 {if $np_seo_og && $np_tag_desc_e}
@@ -277,7 +277,7 @@ $np_cat_img = $np_logo_img !== '' ? (strpos($np_logo_img, 'http') === 0 ? $np_lo
 {/if}
 {if $np_seo_canonical}<link rel="canonical" href="{$tag.Url}" />{/if}
 {/if}
-{if $type=='search'}
+{if $type=="search"}
 {if $np_search_desc_e}<meta name="description" content="{$np_search_desc_e}" />
 {/if}
 {if $np_seo_og && $np_search_desc_e}
@@ -286,7 +286,7 @@ $np_cat_img = $np_logo_img !== '' ? (strpos($np_logo_img, 'http') === 0 ? $np_lo
 <meta property="og:description" content="{$np_search_desc_e}" />
 {/if}
 {/if}
-{if ($type=='author' && $np_author_name) || ($type=='date' && $np_date_txt)}
+{if ($type=="author" && $np_author_name) || ($type=="date" && $np_date_txt)}
 {if $np_author_desc_e}<meta name="description" content="{$np_author_desc_e}" />
 {/if}
 {if $np_date_desc_e}<meta name="description" content="{$np_date_desc_e}" />
@@ -298,7 +298,7 @@ $np_cat_img = $np_logo_img !== '' ? (strpos($np_logo_img, 'http') === 0 ? $np_lo
 {if $np_date_desc_e}<meta property="og:description" content="{$np_date_desc_e}" />{/if}
 {/if}
 {/if}
-{if $type=='tags'}
+{if $type=="tags"}
 <meta name="description" content="{$np_tags_desc}" />
 {if $np_seo_og}
 <meta property="og:type" content="website" />

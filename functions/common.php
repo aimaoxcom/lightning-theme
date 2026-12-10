@@ -250,7 +250,7 @@ function lightning_text_excerpt($html, $len = 120)
     if ($len <= 0) {
         $len = 120;
     }
-    $t = preg_replace('/<(script|style)\b[^>]*>(?:[^<]|<(?!/\1))*<\/\1>/is', ' ', (string) $html);
+    $t = preg_replace('/<(script|style)\b[^>]*>(?:[^<]|<(?!\/\1))*<\/\1>/is', ' ', (string) $html);
     $t = strip_tags((string) $t);
     $t = html_entity_decode((string) $t, ENT_QUOTES, 'UTF-8');
     $t = preg_replace('/[\s\x{00A0}]+/u', ' ', (string) $t);

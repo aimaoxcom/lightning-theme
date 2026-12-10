@@ -31,8 +31,8 @@
       <h2 class="np-block-title">热门标签</h2>
       <span class="np-block-sub">HOT</span>
       <span class="np-tags-sorts">
-        <a class="{if $np_tags_sort!='name'}is-on{/if}" href="{$np_tags_sort_hot}">按热度</a>
-        <a class="{if $np_tags_sort=='name'}is-on{/if}" href="{$np_tags_sort_name}">按名称</a>
+        <a class="{if $np_tags_sort!="name"}is-on{/if}" href="{$np_tags_sort_hot}">按热度</a>
+        <a class="{if $np_tags_sort=="name"}is-on{/if}" href="{$np_tags_sort_name}">按名称</a>
       </span>
     </header>
     <div class="np-cloud">{$np_tags_cloud}</div>

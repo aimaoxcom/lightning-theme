@@ -2,9 +2,9 @@
 {php}
 $np_cv_mode = (string) lightning_get('cmt_verify');
 {/php}
-{if $option['ZC_COMMENT_VERIFY_ENABLE'] && !$zbp.CheckRights('NoValidCode')}
-{if $np_cv_mode == 'off'}
-{elseif $np_cv_mode == 'click'}
+{if $option["ZC_COMMENT_VERIFY_ENABLE"] && !$zbp.CheckRights("NoValidCode")}
+{if $np_cv_mode == "off"}
+{elseif $np_cv_mode == "click"}
 <div class="np-form-row np-form-verify np-verify-click">
   <input type="hidden" name="inpVerify" id="inpVerify" value="{php}echo lightning_cmt_token();{/php}" />
   <input type="text" name="np_mail" class="np-hp" value="" tabindex="-1" autocomplete="off" aria-hidden="true" />

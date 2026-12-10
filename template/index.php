@@ -9,7 +9,7 @@
 {template:topbar}
 {$np_ad_head_box}
 <main id="main" class="np-wrap">
-{if $type=='index'&&$page=='1'}
+{if $type=="index"&&$page=="1"}
   <h1 class="np-sr-only">{$name}{if $subname}{$np_seo_sep}{$subname}{/if}</h1>
   <section class="np-top" style="--np-slider-h:{$np_slider_height}px">
     <div class="np-top-left">
@@ -52,7 +52,7 @@
   {$np_intro_cat}
   <header class="np-list-head">
     <div class="np-list-top">
-      <h1>{if $type=='index'}最新更新{else}{php}echo htmlspecialchars($np_head_title, ENT_QUOTES, 'UTF-8');{/php}{/if}</h1>
+      <h1>{if $type=="index"}最新更新{else}{php}echo htmlspecialchars($np_head_title, ENT_QUOTES, 'UTF-8');{/php}{/if}</h1>
       {if $np_view_toggle}
       <div class="np-view-bar">
         <button class="np-view-btn is-on" type="button" data-view="grid">网格</button>
@@ -60,9 +60,9 @@
       </div>
       {/if}
     </div>
-    {if $type=='category'&&$category.Intro}<p>{$category.Intro}</p>{/if}
-    {if $type=='tag'}<p>共 {$tag.Count} 篇相关文章</p>{/if}
-    {if $type=='author'}<p>共 {$author.Articles} 篇文章</p>{/if}
+    {if $type=="category"&&$category.Intro}<p>{$category.Intro}</p>{/if}
+    {if $type=="tag"}<p>共 {$tag.Count} 篇相关文章</p>{/if}
+    {if $type=="author"}<p>共 {$author.Articles} 篇文章</p>{/if}
   </header>
   {$np_ad_list_box}
   {php}$np_n = count($articles); $np_gcls = 'np-grid np-grid-4'; if ($np_n == 1) { $np_gcls = 'np-grid np-grid-single'; } elseif ($np_n == 2) { $np_gcls = 'np-grid np-grid-2'; } elseif ($np_n == 3) { $np_gcls = 'np-grid np-grid-3'; } $np_lead2 = lightning_lead_on($type); $np_j = 0;{/php}

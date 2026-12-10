@@ -1,5 +1,5 @@
 {* Template Name:独立页面正文 *}
-{if $article.Alias=='all'}
+{if $article.Alias=="all"}
 {template:post-all}
 {else}
 <article class="np-article np-article-page">

@@ -1,5 +1,5 @@
-<script>
-let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+let NP_CFG = window.NP_CFG || {};
+let NP_AD_DEMO = NP_CFG.adDemo || {};
 (function () {
   let form = document.getElementById('npForm');
   let csrf = form.querySelector('input[name=csrfToken]').value;
@@ -38,30 +38,43 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
     if (t) t.style.backgroundImage = url ? 'url(' + url + ')' : '';
   }
   /* 页签 */
-  let tabs = document.querySelectorAll('.np-tab');
-  let panes = document.querySelectorAll('.np-pane');
-  let curTab = 'overview';
+  /* 原生横向标签页：ul.content-box-tabs 的 a[href=#key] 对应 div.tab-content#key */
+  let tabs = document.querySelectorAll('.content-box-tabs li a');
+  let panes = document.querySelectorAll('.tab-content');
+  let curTab = panes.length ? panes[0].id : 'overview';
   function showTab(name) {
     curTab = name;
-    tabs.forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-tab') === name); });
-    panes.forEach(function (p) { p.classList.toggle('is-on', p.getAttribute('data-pane') === name); });
+    tabs.forEach(function (a) {
+      let on = a.getAttribute('data-tab') === name;
+      a.classList.toggle('current', on);
+      if (on) { a.classList.add('default-tab'); } else { a.classList.remove('default-tab'); }
+    });
+    panes.forEach(function (p) { p.classList.toggle('current', p.id === name); });
     try { localStorage.setItem('np-set-tab', name); } catch (e) {}
+    try { history.replaceState(null, '', '#' + name); } catch (e) {}
   }
-  tabs.forEach(function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); try { window.scrollTo(0, 0); } catch (e) {} }); });
+  tabs.forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      showTab(a.getAttribute('data-tab'));
+      try { window.scrollTo(0, 0); } catch (er) {}
+    });
+  });
 
   /* 页内二级分栏（如 SEO 的基础设置 / 栏目页 / 内容页 …） */
   document.querySelectorAll('.np-sub').forEach(function (b) {
     b.addEventListener('click', function () {
-      let pane = b.closest('.np-pane');
+      let pane = b.closest('.tab-content');
       if (!pane) return;
       pane.querySelectorAll('.np-sub').forEach(function (x) { x.classList.toggle('is-on', x === b); });
       let key = b.getAttribute('data-sub');
       pane.querySelectorAll('.np-subpane').forEach(function (p) { p.classList.toggle('is-on', p.getAttribute('data-sub') === key); });
     });
   });
+  let hash = (location.hash || '').replace('#', '');
   let saved = null;
   try { saved = localStorage.getItem('np-set-tab'); } catch (e) {}
-  if (saved) showTab(saved);
+  if (hash && document.getElementById(hash)) { showTab(hash); } else if (saved && document.getElementById(saved)) { showTab(saved); }
 
   /* 设置搜索：跨页签统计命中数，当前页没命中就跳到第一个有命中的页签 */
   let searchBox = document.getElementById('npSetSearch');
@@ -69,7 +82,7 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
   function lightningScan(q) {
     let counts = {}, order = [], total = 0;
     panes.forEach(function (p) {
-      let name = p.getAttribute('data-pane'), n = 0;
+      let name = p.id, n = 0;
       p.querySelectorAll('.np-r').forEach(function (r) {
         let hit = !q || r.textContent.toLowerCase().indexOf(q) >= 0;
         r.style.display = hit ? '' : 'none';
@@ -78,13 +91,9 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
       if (q && n) { counts[name] = n; order.push(name); total += n; }
       else if (q) counts[name] = 0;
     });
-    tabs.forEach(function (b) {
-      let k = b.getAttribute('data-tab'), badge = b.querySelector('.np-tb-n');
-      if (badge) {
-        if (q && counts[k]) { badge.textContent = counts[k]; badge.hidden = false; }
-        else { badge.hidden = true; }
-      }
-      b.classList.toggle('is-dim', !!q && !counts[k]);
+    tabs.forEach(function (a) {
+      let k = a.getAttribute('data-tab');
+      a.classList.toggle('is-dim', !!q && !counts[k]);
     });
     return { counts: counts, order: order, total: total };
   }
@@ -92,9 +101,9 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
     searchBox.addEventListener('input', function () {
       let q = searchBox.value.trim().toLowerCase();
       document.querySelectorAll('.np-adv').forEach(function (d) { d.open = !!q; });
-      document.querySelectorAll('.np-pane').forEach(function (p) { p.classList.toggle('is-search', !!q); });
+      document.querySelectorAll('.tab-content').forEach(function (p) { p.classList.toggle('is-search', !!q); });
       let r = lightningScan(q);
-      if (searchEmpty) searchEmpty.style.display = (q && !r.total) ? '' : 'none';
+      if (searchEmpty) searchEmpty.hidden = !(q && !r.total);
       if (q && !r.counts[curTab] && r.order.length) showTab(r.order[0]);
     });
   }
@@ -290,7 +299,7 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
 
   let addLead = document.getElementById('npAddLead');
   if (addLead) addLead.addEventListener('click', function () {
-    let zones = <?php echo json_encode((object) $lead_zone_opts, JSON_UNESCAPED_UNICODE); ?>;
+    let zones = NP_CFG.leadZones;
     let opts = '<option value="">选择区块…</option>';
     for (let zk in zones) { opts += '<option value="' + zk + '">' + zones[zk] + '</option>'; }
     let html = '<div class="np-rep np-lead-row">' +
@@ -357,12 +366,7 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
   let addCat = document.getElementById('npAddCat');
   if (addCat) addCat.addEventListener('click', function () {
     let opts = '<option value="0">选择分类…</option>';
-    let list = <?php $o = array();
-        $opt_tpl = '<option value="%s">%s</option>';
-        foreach ($cate_options as $cid => $clabel) {
-            $o[] = sprintf($opt_tpl, $cid, lightning_h($clabel));
-        }
-        echo json_encode(implode('', $o), JSON_UNESCAPED_UNICODE); ?>;
+    let list = NP_CFG.cateOptions;
     let box = document.getElementById('npCatRows');
     let btn = document.getElementById('npAddCat');
     let html = '<div class="np-rep"><div class="rowline">' +
@@ -458,9 +462,9 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
   (function () {
     let catBox = document.getElementById('npPrevCatT');
     if (!catBox) return;
-    let siteName = <?php echo json_encode((string) $zbp->name); ?>;
-    let siteHost = <?php echo json_encode((string) lightning_site_host()); ?>;
-    let sepTpl = <?php echo json_encode($np_seo_sep_v); ?>;
+    let siteName = NP_CFG.siteName;
+    let siteHost = NP_CFG.siteHost;
+    let sepTpl = NP_CFG.seoSep;
     function fv(name, fb) {
       let el = document.querySelector('[name="np_' + name + '"]');
       if (!el) return fb;
@@ -673,7 +677,15 @@ let NP_AD_DEMO = <?php echo json_encode($np_ad_demo_code, JSON_UNESCAPED_UNICODE
       if (t && t.value) { lightningCopy(t.value, ct); alert('已复制 ' + t.value.split('\n').length + ' 行'); }
     }
   });
+
+  /* 图片预览占位：背景图与示例色块由 data 属性驱动，避免内联 style */
+  document.querySelectorAll('[data-bg]').forEach(function (el) {
+    let v = el.getAttribute('data-bg');
+    if (v) { el.style.backgroundImage = 'url("' + v + '")'; }
+  });
+  document.querySelectorAll('[data-bg-color]').forEach(function (el) {
+    let c = el.getAttribute('data-bg-color');
+    if (c) { el.style.backgroundColor = c; }
+  });
+  if (typeof ActiveLeftMenu === 'function') { ActiveLeftMenu('aLightningSet'); }
 })();
-</script>
-<script>ActiveLeftMenu("aLightningSet");</script>
-<?php require ZBP_PATH . 'zb_system/admin/admin_footer.php'; ?>

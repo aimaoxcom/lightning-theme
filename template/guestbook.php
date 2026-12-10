@@ -71,27 +71,27 @@ $np_gb_stat = '共 ' . $np_gb['total'] . ' 条留言';
           <input type="hidden" name="inpEmail" id="inpEmail" value="{$user.Email}" />
           <input type="hidden" name="inpHomePage" id="inpHomePage" value="{$user.HomePage}" />
           {else}
-          {if $np_gb_nick_mode=='hidden'}
+          {if $np_gb_nick_mode=="hidden"}
           <input type="hidden" name="inpName" id="inpName" value="{$np_gb_nick_default}" />
           {else}
           <div class="np-gb-field">
-            <label for="inpName">昵称{if $np_gb_nick_mode=='required'}（必填）{else}（选填）{/if}</label>
+            <label for="inpName">昵称{if $np_gb_nick_mode=="required"}（必填）{else}（选填）{/if}</label>
             <input type="text" name="inpName" id="inpName" class="np-input" value=""
               placeholder="{$np_gb_nick_default}"
               data-default="{$np_gb_nick_default}"
-              {if $np_gb_nick_mode=='required'}required{/if} maxlength="24" />
+              {if $np_gb_nick_mode=="required"}required{/if} maxlength="24" />
           </div>
           {/if}
 
-          {if $np_gb_mail_mode=='hidden'}
+          {if $np_gb_mail_mode=="hidden"}
           <input type="hidden" name="inpEmail" id="inpEmail" value="" />
           {else}
           <div class="np-gb-field">
-            <label for="inpEmail">邮箱{if $np_gb_mail_mode=='required'}（必填）{else}（选填）{/if}</label>
+            <label for="inpEmail">邮箱{if $np_gb_mail_mode=="required"}（必填）{else}（选填）{/if}</label>
             <input type="text" name="inpEmail" id="inpEmail" class="np-input" value=""
               placeholder="不会公开，只用于回信"
               data-mail-mode="{$np_gb_mail_mode}"
-              {if $np_gb_mail_mode=='required'}required{/if} maxlength="60" />
+              {if $np_gb_mail_mode=="required"}required{/if} maxlength="60" />
           </div>
           {/if}
           <input type="hidden" name="inpHomePage" id="inpHomePage" value="" />

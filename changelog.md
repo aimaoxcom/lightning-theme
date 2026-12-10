@@ -1,6 +1,30 @@
 # Lightning 闪电 · 更新日志
 
+## 2.2.7 — 2026-12-10
+
+- **后台改用 Z-Blog 原生横向标签页**：`div.content-box > ul.content-box-tabs > li > a.default-tab.current[href=#tab-key]` +
+  `div.content-box-content > div.tab-content.default-tab#tab-key`，删掉自建的左侧竖排 `.np-side / .np-tab / .np-pane`
+  与配套 `showTab()`；14 个页签一页一个 `div.tab-content#tab-[模块名]`，首个页签带 `current default-tab`，
+  锚点统一 `#tab-[模块名]` 前缀，切页只切 `a.current` / `div.current`
+- **样式 / 脚本彻底静态化**：`main-tab/style.php` → `style/admin.css`（纯 CSS，16KB），
+  `main-tab/foot-js.php` → `script/admin.js`（纯 JS），后台页面正常 `<link>` / `<script>` 引入；
+  原先散在 PHP 里的运行时数据收成模板里的一段 `window.NP_CFG = {...}`，JS 只读这个对象
+- **页签拆分按官方《可拆分配置表单开发指导》落地**：`main.php` 只做「取配置 → 跑保存 / AJAX → 组装数据 →
+  `admin_header` / `admin_top` → 按页签 `include __DIR__ . '/main-tab/[baz].php'`」；`main-tab/` 放在主题根目录，
+  一页签一文件（14 个），文件里 HTML 全部写在 `<?php ?>` 代码块之外，不 echo 拼字符串；
+  字段行统一走 `main-tab/row.php`，块（分组 / 进阶折叠）走 `main-tab/blocks.php`，每个片段带防直访守卫
+- **零散 `echo` / `.` / `.=` 与单行 heredoc 清零**：后台输出侧不再有逐段拼接的 HTML 片段，
+  原先 15 个单行 heredoc 与 19 处 `echo` 全部由「代码块外 HTML + include」承担
+- **目录归位**：`main-tab/tabs.php` → `functions/settings-fields.php`，`main-tab/save.php` →
+  `functions/settings-save.php`，`main-tab/ajax.php` → `functions/settings-ajax.php`，
+  `main-tab/rows.php` 的行数据逻辑并入 `functions/settings.php`；根目录与 `main-tab/` 不再留纯 PHP 片段
+- 后台搜索框、子页签（SEO 的 6 个分类）、进阶折叠、图片预览、缓存统计、站点地图生成等行为保持不变
+- 版本 2.2.6 → 2.2.7，配置键无变化，升级不需要迁移
+
 ## 2.2.6 — 2026-12-10
+
+- **修 `lightning_text_excerpt()` 正则报错**：`(?!/\1)` 里未转义的 `/` 被当成定界符，PCRE 提前截断报
+  `Unknown modifier '\'`，打开带 `<script>/<style>` 的正文时会把 WARNING 升成错误页；已改为 `(?!\/\1)`
 
 - **补齐拆分**：`like.php` 从主题根目录移入 `functions/like.php`，根目录只剩 `include.php` / `main.php` / `function.php`
   三个入口，符合 #140 拆分细则；文末点赞接口地址同步改为 `zb_users/theme/Lightning/functions/like.php`，
@@ -13,6 +37,7 @@
 - **`theme.xml`**：删除 `advanced` 下的 `dependency` / `rewritefunctions` / `existsfunctions` / `conflict` 四个空节点
 - 内联 `style` 复核：剩余 13 处均为动态值（PHP 输出、模板占位、CSS 变量），按口径判为可接受，未改
 - 版本 2.2.5 → 2.2.6，功能与配置键无变化，升级不需要迁移
+- 演示站：<https://lightning.aimaox.com/>（版本与本地环境一致，可直接点开核验前台与后台设置页）
 
 ## 2.2.5 — 2026-12-10
 
