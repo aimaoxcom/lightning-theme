@@ -1,4 +1,5 @@
 <?php
+
 /**
  * 闪电 Lightning 主题入口
  * 只留路径守卫、插件注册与卸载回调，其余函数见 function.php

@@ -341,7 +341,8 @@ function lightning_kw_final($kw)
 }
 
 function lightning_esc($s)
-{    return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+{
+    return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 }
 
 function lightning_date($article)

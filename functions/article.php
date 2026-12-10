@@ -45,9 +45,12 @@ function lightning_thumb($article, $w = 400, $h = 250)
         return $src;
     }
     switch ($info[2]) {
-        case IMAGETYPE_JPEG: $im = @imagecreatefromjpeg($local); break;
-        case IMAGETYPE_PNG:  $im = @imagecreatefrompng($local); break;
-        case IMAGETYPE_GIF:  $im = @imagecreatefromgif($local); break;
+        case IMAGETYPE_JPEG: $im = @imagecreatefromjpeg($local);
+            break;
+        case IMAGETYPE_PNG:  $im = @imagecreatefrompng($local);
+            break;
+        case IMAGETYPE_GIF:  $im = @imagecreatefromgif($local);
+            break;
         default: $im = false;
     }
     if (!$im) {
@@ -148,9 +151,12 @@ function lightning_cover_img($article, $maxw = 1200, $maxh = 560)
         return $url;
     }
     switch ($info[2]) {
-        case IMAGETYPE_JPEG: $im = @imagecreatefromjpeg($local); break;
-        case IMAGETYPE_PNG:  $im = @imagecreatefrompng($local); break;
-        case IMAGETYPE_GIF:  $im = @imagecreatefromgif($local); break;
+        case IMAGETYPE_JPEG: $im = @imagecreatefromjpeg($local);
+            break;
+        case IMAGETYPE_PNG:  $im = @imagecreatefrompng($local);
+            break;
+        case IMAGETYPE_GIF:  $im = @imagecreatefromgif($local);
+            break;
         default: $im = false;
     }
     if (!$im) {

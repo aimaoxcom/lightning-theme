@@ -194,7 +194,10 @@ function lightning_footer_page_seed($title)
     $contact_line = $contact === '' ? '邮箱：请在此处填写联系邮箱' : $contact;
     $gb = lightning_site_host() . '2.html';
     foreach ($zbp->GetPageList() as $pg) {
-        if ((string) $pg->Template === 'guestbook') { $gb = $pg->Url; break; }
+        if ((string) $pg->Template === 'guestbook') {
+            $gb = $pg->Url;
+            break;
+        }
     }
     $contact_pg = lightning_footer_find_page('contact', '联系我们');
     $contact_url = $contact_pg ? $contact_pg->Url : '#';
